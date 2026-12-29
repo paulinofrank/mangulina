@@ -1,0 +1,40 @@
+name: Frozen CLI prefetch release gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify only, or explicitly report a successful check
+        required: true
+        default: verify
+        type: choice
+        options:
+          - verify
+          - report
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frozen-cli-prefetch-dpl-7joBMRrAjgHPPNnxHx7CjpJZemjT
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'paulinofrank/mangulina' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: seo-release
+    timeout-minutes: 20
+    steps:
+      # Only trusted main workflow code is executed; deployed files are hashed,
+      # never checked out, installed, built or evaluated.
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify frozen source and run bounded SEO; report only when selected
+        run: node scripts/cli-release-gate.mjs --workflow-mode
+        env:
+          GATE_MODE: ${{ inputs.mode }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

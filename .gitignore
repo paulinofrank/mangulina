@@ -29,6 +29,10 @@
 !/scripts/revalidate.ts
 !/scripts/dev-watchpack.cjs
 !/scripts/execute_phase6_credits_and_works.ts
+!/scripts/cli-release-gate.mjs
+!/scripts/check-catalog-prefetch-seo.mjs
+!/scripts/seo-automation-access.mjs
+!/scripts/bounded-seo-html.mjs
 /ingest
 /backups
 /_discography_backup_*/

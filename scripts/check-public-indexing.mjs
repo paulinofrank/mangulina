@@ -5,6 +5,8 @@ import { load } from 'cheerio';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { seoAutomationHeaders } from './seo-automation-access.mjs';
+import { MAX_SEO_HTML_BYTES, boundedHtmlText, readSeoHtml } from './bounded-seo-html.mjs';
 
 const originArg = process.argv.indexOf('--origin');
 const origin = new URL(originArg >= 0 ? process.argv[originArg + 1] : 'https://mangulina.do').origin;
@@ -13,7 +15,8 @@ const deployment = deploymentArg >= 0 ? process.argv[deploymentArg + 1] : null;
 if (deployment && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(deployment)) throw new Error('Expected a Vercel deployment URL');
 const results = [];
 const oidcToken = process.env.VERCEL_TRUSTED_OIDC_TOKEN;
-if (oidcToken && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin)) throw new Error('OIDC access requires a verified Vercel deployment origin');
+if (deployment && (oidcToken || process.env.SEO_AUTOMATION_BYPASS_SECRET)) throw new Error('Choose CLI access or explicit staged credentials, not both.');
+const automationHeaders = seoAutomationHeaders(origin, process.env);
 async function inspect(path, canonicalPath, expectedCount, { noindex = false } = {}) {
   let html, headerRobots = '';
   if (deployment) {
@@ -23,20 +26,20 @@ async function inspect(path, canonicalPath, expectedCount, { noindex = false } =
     if (process.platform === 'win32') assert.ok(cli, 'Vercel CLI must be installed on PATH');
     const response = spawnSync(cli ? process.execPath : 'vercel',
       [...(cli ? [cli] : []), 'curl', path, '--deployment', deployment, '--', '-fsS'],
-      { encoding: 'utf8', timeout: 60000 });
+      { encoding: 'utf8', timeout: 60000, maxBuffer: MAX_SEO_HTML_BYTES });
     assert.equal(response.status, 0, `${path}: staged HTTP request failed`);
-    html = response.stdout;
+    html = boundedHtmlText(response.stdout);
   } else {
     const response = await fetch(origin + path, {
       signal: AbortSignal.timeout(45000), redirect: 'error',
-      headers: oidcToken ? { 'x-vercel-trusted-oidc-idp-token': oidcToken } : {},
+      headers: automationHeaders,
     });
     assert.equal(response.status, 200, `${path}: HTTP status`);
-    html = await response.text();
+    html = await readSeoHtml(response);
     // Vercel intentionally adds noindex to its immutable staging hostnames.
     // Check the application's HTML directives there; the public-origin check
     // also checks response headers after publication.
-    headerRobots = oidcToken ? '' : response.headers.get('x-robots-tag') ?? '';
+    headerRobots = Object.keys(automationHeaders).length ? '' : response.headers.get('x-robots-tag') ?? '';
   }
   const $ = load(html);
   $('script, style').remove();
