@@ -131,7 +131,8 @@ export default function EditorialDocumentEditor({ ownerArtistId, locale, initial
       if (!result.ok) { setMessage(result.error); return; }
       setDocumentId(result.document.id); setRevision(result.document.revision); setStatus(result.document.status);
       editor.commands.setContent(document, { emitUpdate: false });
-      setDirty(false); onDirtyChange(false); setMessage(nextStatus === "published" ? "Biography published." : "Draft saved.");
+      setDirty(false); onDirtyChange(false);
+      setMessage(result.refresh?.status === "pending" ? t("refreshPending") : nextStatus === "published" ? "Biography published." : "Draft saved.");
     } finally { setSaving(false); }
   }
 

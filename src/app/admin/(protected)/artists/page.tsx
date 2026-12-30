@@ -6,7 +6,8 @@ import { isCollectiveArtist, newArtistWorkspaceDefaults, type ArtistWorkspace } 
 import Link from "next/link";
 import { BookOpenText, UserRound } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { artistInstrumentOptions, type InstrumentOption } from "@/lib/instrumentCatalog";
 import {
   buildArtistWrite,
   changedArtistFields,
@@ -302,25 +303,6 @@ const primaryRoleOptions = [
   { value: "rapper", label: "Rapper" },
 ];
 
-const instrumentOptions = [
-  "accordion",
-  "bass",
-  "bongos",
-  "congas",
-  "drums",
-  "guitar",
-  "guira",
-  "keyboard",
-  "maracas",
-  "piano",
-  "saxophone",
-  "tambora",
-  "trombone",
-  "trumpet",
-  "violin",
-  "voice",
-];
-
 const religiousTagOptions = ["christian", "secular"];
 const careerStageTagOptions = ["legend", "emerging"];
 const genderOptions = ["male", "female", "other"];
@@ -579,6 +561,9 @@ function categorizeUnpublishedStatus(status: string | null | undefined): Unpubli
 
 export default function AdminDashboard() {
   const t = useTranslations();
+  const locale = useLocale();
+  const [instrumentCatalog, setInstrumentCatalog] = useState<InstrumentOption[]>([]);
+  const [instrumentCatalogError, setInstrumentCatalogError] = useState(false);
   // The row as it looked when this editor loaded it. Saves send the difference
   // against this, never the whole row, so fields changed elsewhere survive.
   const loadedArtistRef = useRef<ArtistWrite | null>(null);
@@ -775,6 +760,18 @@ export default function AdminDashboard() {
     setMusicalGenreOptions(buildMusicalGenreOptions(taxonomy));
   }, []);
 
+  const fetchInstrumentCatalog = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/instruments", { cache: "no-store" });
+      const result = await readApiJson<{ ok: boolean; instruments?: InstrumentOption[] }>(response, "Instruments endpoint");
+      if (!response.ok || !result.ok) throw new Error("Instrument catalog unavailable");
+      setInstrumentCatalog(result.instruments ?? []);
+      setInstrumentCatalogError(false);
+    } catch {
+      setInstrumentCatalogError(true);
+    }
+  }, []);
+
   const fetchArtistMedia = useCallback(
     async (artistId: string) => {
       const response = await fetch(
@@ -824,9 +821,10 @@ export default function AdminDashboard() {
     const timer = window.setTimeout(() => {
       void fetchData();
       void fetchGenreCatalog();
+      void fetchInstrumentCatalog();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [fetchData, fetchGenreCatalog, mounted]);
+  }, [fetchData, fetchGenreCatalog, fetchInstrumentCatalog, mounted]);
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
@@ -1662,8 +1660,10 @@ export default function AdminDashboard() {
   const instrumentSection = (
     <section className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
       <Field label={t("admin.labels.instruments")}>
+        {instrumentCatalogError && <p role="alert" className="mb-2 text-sm text-red-700">{t("instrumentCatalogLoadError")}</p>}
         <div className="grid grid-cols-2 gap-2 rounded-lg border border-gray-200 bg-white p-3 md:grid-cols-4">
-          {[...new Set([...instrumentOptions, ...parseCsv(form.instruments)])].map((instrument) => {
+          {artistInstrumentOptions(instrumentCatalog, parseCsv(form.instruments)).map((option) => {
+            const instrument = option.code;
             const selected = parseCsv(form.instruments).some(
               (item) => item.toLowerCase() === instrument.toLowerCase()
             );
@@ -1672,7 +1672,7 @@ export default function AdminDashboard() {
                 <input type="checkbox" checked={selected}
                   onChange={() => updateForm("instruments", toggleCsvValue(form.instruments, instrument))}
                   className="h-4 w-4" />
-                {instrument}
+                {locale === "es" ? option.display_name_es : option.display_name_en}
               </label>
             );
           })}
@@ -1704,6 +1704,9 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex w-fit flex-col items-stretch justify-between">
+            <Link href="/admin/draft-musicians" className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs text-(--color-flagblue)">
+              {locale === "es" ? "Músicos en borrador" : "Draft musicians"}
+            </Link>
             <Link
               href="/admin"
               className="inline-flex w-fit items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-normal uppercase tracking-[0.18em] text-(--color-flagblue) shadow-sm transition hover:border-(--color-wikicrimson) hover:text-(--color-wikicrimson)"

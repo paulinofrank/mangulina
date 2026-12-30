@@ -1,21 +1,16 @@
 import "server-only";
 
 import { createServiceRoleClient } from "@/lib/supabaseService";
-import { revalidateArtistProfilePaths } from "@/lib/revalidateArtistProfile";
-import { revalidateHomepageData } from "@/lib/homepageCache";
+import { revalidateArtistBiographyPages, revalidateArtistProfilePaths } from "@/lib/revalidateArtistProfile";
+import { refreshBiographyOwnerPages } from "@/lib/editorial/publicationFlow";
 
 export async function revalidateEditorialDocumentOwner(ownerArtistId: string) {
   const supabase = createServiceRoleClient();
-  const [{ data }, { data: featured }] = await Promise.all([
-    supabase
-    .from("artists")
-    .select("slug")
-    .eq("id", ownerArtistId)
-    .maybeSingle(),
-    supabase.from("featured_artist").select("artist_id").eq("artist_id", ownerArtistId).maybeSingle(),
-  ]);
-  if (data?.slug) revalidateArtistProfilePaths(data.slug, ownerArtistId);
-  if (featured) revalidateHomepageData();
+  await refreshBiographyOwnerPages(ownerArtistId, async (id) => {
+    const { data, error } = await supabase.from("artists").select("slug,status").eq("id", id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data;
+  }, revalidateArtistBiographyPages);
 }
 
 export async function revalidateEditorialDocumentsReferencingArtist(targetArtistId: string) {

@@ -7,43 +7,36 @@ import {
   routing,
 } from "@/i18n/routing";
 import { parseArchivePeriod } from "@/lib/archivePeriods";
+import {
+  getCanonicalRedirectUrl,
+  isSpanishPath,
+} from "@/lib/canonicalRedirect";
 
 const intlMiddleware = createMiddleware(routing);
 
-function isEnglishPath(pathname: string) {
-  return pathname === "/en" || pathname.startsWith("/en/");
-}
-
-function isSpanishPath(pathname: string) {
-  return pathname === "/es" || pathname.startsWith("/es/");
-}
-
-function redirectToEnglishCanonical(req: NextRequest) {
-  const url = req.nextUrl.clone();
-  url.pathname = req.nextUrl.pathname === "/en"
-    ? "/"
-    : req.nextUrl.pathname.replace(/^\/en(?=\/)/, "");
-  return NextResponse.redirect(url);
-}
-
-function redirectLegacyArchiveQuery(req: NextRequest) {
-  const pathname = req.nextUrl.pathname;
+function applyLegacyArchiveQueryRedirect(url: URL) {
+  const pathname = url.pathname;
   const archivePath = isSpanishPath(pathname) ? "/es/archive" : "/archive";
-  if (pathname !== archivePath) return null;
+  if (pathname !== archivePath) return false;
 
-  const year = req.nextUrl.searchParams.get("year");
-  const decade = req.nextUrl.searchParams.get("decade");
+  const year = url.searchParams.get("year");
+  const decade = url.searchParams.get("decade");
   const value = year ?? decade;
   const period = value ? parseArchivePeriod(value) : null;
 
   if (!period || (year && period.type !== "year") || (decade && period.type !== "decade")) {
-    return null;
+    return false;
   }
 
-  const url = req.nextUrl.clone();
   url.pathname = `${archivePath}/${period.slug}`;
   url.searchParams.delete("year");
   url.searchParams.delete("decade");
+  return true;
+}
+
+function redirectLegacyArchiveQuery(req: NextRequest) {
+  const url = req.nextUrl.clone();
+  if (!applyLegacyArchiveQueryRedirect(url)) return null;
   return NextResponse.redirect(url, 308);
 }
 
@@ -184,8 +177,10 @@ export async function proxy(req: NextRequest) {
   // Everything else is a public, localized page. next-intl resolves the locale
   // from the URL (/es prefix → Spanish, otherwise English) and rewrites to the
   // [locale] segment internally.
-  if (isEnglishPath(pathname)) {
-    return redirectToEnglishCanonical(req);
+  const canonicalUrl = getCanonicalRedirectUrl(req);
+  if (canonicalUrl) {
+    applyLegacyArchiveQueryRedirect(canonicalUrl);
+    return NextResponse.redirect(canonicalUrl, 308);
   }
 
   const legacyArchiveRedirect = redirectLegacyArchiveQuery(req);

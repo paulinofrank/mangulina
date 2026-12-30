@@ -51,13 +51,15 @@ export function getCatalogProfileRevalidationPaths(
 
 export function revalidateSongProfilePaths(slug: string) {
   for (const path of getCatalogProfileRevalidationPaths("songs", slug)) {
-    revalidatePath(path, "page");
+    // Concrete URLs carry a pathname tag without the route-pattern suffix.
+    revalidatePath(path);
   }
 }
 
 export function revalidateReleaseProfilePaths(slug: string) {
   for (const path of getCatalogProfileRevalidationPaths("releases", slug)) {
-    revalidatePath(path, "page");
+    // Match both a cached release page and a cached missing-page pathname.
+    revalidatePath(path);
   }
 }
 

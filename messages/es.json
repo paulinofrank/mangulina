@@ -1,4 +1,35 @@
 {
+  "museReview": {
+    "title": "Solicitudes de Muse",
+    "applied": "El cambio aprobado se guardó en Mangulina.",
+    "rejected": "Solicitud rechazada. El registro del catálogo no cambió.",
+    "refreshPending": "El cambio aprobado se guardó, pero la actualización de las páginas públicas está pendiente. No vuelvas a enviar el cambio.",
+    "description": "Revisa los cambios exactos y sus fuentes. La aprobación los aplica al catálogo de Mangulina en Supabase. Muse no puede aprobar solicitudes.",
+    "refresh": "Actualizar solicitudes",
+    "empty": "No hay solicitudes pendientes de Muse.",
+    "failed": "No se pudo completar la revisión.",
+    "create": "Crear biografía en borrador",
+    "edit": "Editar registro",
+    "publish": "Publicar registro",
+    "delete": "Eliminar registro",
+    "photo": "Cambiar foto del artista",
+    "duplicate_flag": "Posible duplicado — aviso de revisión",
+    "photoPreview": "Foto propuesta para el artista",
+    "photoReview": "Revisa el parecido, el recorte y las fuentes. Esta foto sustituirá el retrato del perfil únicamente si la apruebas.",
+    "onApproval": "Se establece al aplicar esta foto exacta",
+    "duplicateNotice": "Solo un aviso. Ningún registro cambia, se fusiona ni se elimina. Marcarlo como revisado no elimina nada; usa el procedimiento manual si autorizas la eliminación más adelante.",
+    "acknowledgeFlag": "Marcar aviso como revisado",
+    "dismissFlag": "Descartar aviso",
+    "flagReviewed": "Aviso revisado. Ningún registro de artista cambió ni fue eliminado.",
+    "before": "Registro al solicitar el cambio",
+    "after": "Resultado propuesto",
+    "evidence": "Fuentes aportadas por Muse",
+    "dependencies": "Registros afectados",
+    "expandedScope": "También apruebo los efectos sobre los registros relacionados y el artista indicados.",
+    "approve": "Aprobar y aplicar",
+    "reject": "Rechazar"
+  },
+  "instrumentCatalogLoadError": "No se pudo cargar la lista de instrumentos. Los instrumentos guardados siguen disponibles; recarga esta página para intentarlo de nuevo.",
   "language": {
     "modal": {
       "title": "Selecciona Tu Idioma",
@@ -162,6 +193,8 @@
     "text": "Explora {subject} en Mangulina."
   },
   "song": {
+    "profilePending": "Perfil pendiente",
+    "profilePendingDescription": "Seguimos trabajando para dar a conocer a quienes hacen nuestra música. Estamos preparando este perfil y esperamos compartirlo pronto. Te invitamos a volver más adelante.",
     "close": "Cerrar",
     "countryNotDocumented": "País no documentado",
     "externalContributorDescription": "{role} {nationality}",
@@ -342,6 +375,7 @@
     "worship_gospel": "Gospel"
   },
   "instruments": {
+    "maracas": "Maracas",
     "accordion": "Acordeón",
     "bass": "Bajo",
     "bongos": "Bongós",
@@ -1657,6 +1691,17 @@
         "eyebrow": "Catálogo",
         "description": "Consulta los conteos de artistas por clasificación, género principal, rol y estado de publicación."
       },
+      "draftMusicians": {
+        "title": "Músicos en borrador",
+        "eyebrow": "Revisión editorial",
+        "description": "Revisa los perfiles de músicos pendientes de publicación, sus instrumentos y créditos enlazados.",
+        "note": "Las atribuciones se conservan tal como están registradas. Selecciona un nombre para editar el perfil o despliega sus créditos para revisarlos."
+      },
+      "museReview": {
+        "title": "Revisión de Muse",
+        "eyebrow": "Aprobación del propietario",
+        "description": "Revisa los cambios propuestos por Muse y las solicitudes de publicación y eliminación antes de aplicarlos."
+      },
       "editorialIntegrity": {
         "title": "Integridad Editorial",
         "eyebrow": "Salud del Ciclo de Vida",
@@ -1885,6 +1930,7 @@
       "backToAdmin": "Volver a Admin"
     },
     "editorialToolbar": {
+      "refreshPending": "Biografía guardada. La actualización de la página pública está pendiente; no repitas el guardado. Actualiza la caché de la página del artista por separado.",
       "toolbarLabel": "Formato de biografía",
       "blockStylesGroup": "Estilos de bloque",
       "inlineGroup": "Formato en línea",
@@ -2397,6 +2443,9 @@
     "versionPending": "Detalles de la versión aún no documentados",
     "firstRelease": "Primer año documentado: {year}",
     "appearances": "Apariciones en lanzamientos",
+    "release": "Lanzamiento",
+    "releaseYear": "Año de lanzamiento",
+    "duration": "Duración",
     "trackPosition": "Disco {disc} · Pista {track}",
     "releasedAs": "Título en el lanzamiento: {title}",
     "noAppearances": "Aún no hay apariciones en lanzamientos documentadas.",

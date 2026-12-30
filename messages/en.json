@@ -1,4 +1,35 @@
 {
+  "museReview": {
+    "title": "Muse requests",
+    "applied": "Approved change saved to Mangulina.",
+    "rejected": "Request rejected. The catalog record was not changed.",
+    "refreshPending": "The approved change was saved, but public page refresh is pending. Do not resubmit the change.",
+    "description": "Review the exact changes and their evidence. Approval applies them to Mangulina’s Supabase catalog. Muse cannot approve requests.",
+    "refresh": "Refresh requests",
+    "empty": "No pending Muse requests.",
+    "failed": "Unable to complete this review.",
+    "create": "Create draft biography",
+    "edit": "Edit record",
+    "publish": "Publish record",
+    "delete": "Delete record",
+    "photo": "Change artist photo",
+    "duplicate_flag": "Possible duplicate — review flag",
+    "photoPreview": "Proposed artist photo",
+    "photoReview": "Review the likeness, crop and evidence. This photo will replace the profile portrait only if you approve it.",
+    "onApproval": "Set only when this exact photo is applied",
+    "duplicateNotice": "Flag only. Neither record is changed, merged or deleted. Acknowledging this flag does not delete anything; use the existing manual workflow if you later authorize deletion.",
+    "acknowledgeFlag": "Mark flag reviewed",
+    "dismissFlag": "Dismiss flag",
+    "flagReviewed": "Flag reviewed. No artist record was changed or deleted.",
+    "before": "Current record at request time",
+    "after": "Proposed result",
+    "evidence": "Evidence supplied by Muse",
+    "dependencies": "Affected records",
+    "expandedScope": "I also approve the effects on the listed related records and artist.",
+    "approve": "Approve and apply",
+    "reject": "Reject"
+  },
+  "instrumentCatalogLoadError": "The instrument list could not be loaded. Saved instruments remain available; reload this page to try again.",
   "language": {
     "modal": {
       "title": "Choose Your Language",
@@ -162,6 +193,8 @@
     "text": "Explore {subject} on Mangulina."
   },
   "song": {
+    "profilePending": "Profile pending",
+    "profilePendingDescription": "We’re continually working to introduce the people behind Dominican music. We’re preparing this profile and hope to share it soon. Please visit us again later.",
     "close": "Close",
     "countryNotDocumented": "Country not documented",
     "externalContributorDescription": "{nationality} {role}",
@@ -331,6 +364,7 @@
     "worship_gospel": "Gospel"
   },
   "instruments": {
+    "maracas": "Maracas",
     "accordion": "Accordion",
     "bass": "Bass",
     "bongos": "Bongos",
@@ -1644,6 +1678,17 @@
         "eyebrow": "Catalog",
         "description": "Review artist counts by classification, primary genre, role, and publication status."
       },
+      "draftMusicians": {
+        "title": "Draft Musicians",
+        "eyebrow": "Editorial Review",
+        "description": "Review musician profiles awaiting publication, their instruments, and linked credits.",
+        "note": "Credits retain their recorded attribution. Select a name to edit the profile or expand its credits to review them."
+      },
+      "museReview": {
+        "title": "Muse Review",
+        "eyebrow": "Owner Approval",
+        "description": "Review Muse’s proposed changes, publication requests, and deletions before applying them."
+      },
       "editorialIntegrity": {
         "title": "Editorial Integrity",
         "eyebrow": "Lifecycle Health",
@@ -1872,6 +1917,7 @@
       "backToAdmin": "Back to Admin"
     },
     "editorialToolbar": {
+      "refreshPending": "Biography saved. The public page refresh is pending; do not repeat the save. Refresh the artist page cache separately.",
       "toolbarLabel": "Biography formatting",
       "blockStylesGroup": "Block styles",
       "inlineGroup": "Inline formatting",
@@ -2384,6 +2430,9 @@
     "versionPending": "Version details not yet documented",
     "firstRelease": "Earliest documented year: {year}",
     "appearances": "Release appearances",
+    "release": "Release",
+    "releaseYear": "Release year",
+    "duration": "Duration",
     "trackPosition": "Disc {disc} · Track {track}",
     "releasedAs": "Listed as: {title}",
     "noAppearances": "No release appearances documented yet.",

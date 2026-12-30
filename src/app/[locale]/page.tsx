@@ -16,7 +16,6 @@ import TopDjsSection from "@/components/organisms/TopDjsSection";
 import BirthdaySection from "@/components/organisms/BirthdaySection";
 import TopChristianArtistsSection from "@/components/organisms/TopChristianArtistsSection";
 import ClassicalArtistsSection from "@/components/organisms/ClassicalArtistsSection";
-import TopRisingStarsSection from "@/components/organisms/TopRisingStarsSection";
 import TopLegendsArtistsSection from "@/components/organisms/TopLegendsArtistsSection";
 import DecadeTimelineCarousel from "@/components/home/DecadeTimelineCarousel";
 import { getArchiveCounts } from "@/lib/getSongsByYear";
@@ -188,12 +187,6 @@ export default async function HomePage({
       {data.djs.length > 0 && (
         <PageSection>
           <TopDjsSection djs={data.djs} />
-        </PageSection>
-      )}
-
-      {data.risingStars.length > 0 && (
-        <PageSection>
-          <TopRisingStarsSection risingStars={data.risingStars} />
         </PageSection>
       )}
 

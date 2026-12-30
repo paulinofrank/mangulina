@@ -570,7 +570,7 @@ export default function ArtistFactsCard({
             </SocialLink>
 
             <SocialLink href={instagramUrl} label="Instagram" Icon={SiInstagram}>
-              {instagramUsername ? `@${instagramUsername}` : null}
+              {instagramUsername}
             </SocialLink>
           </LinkGroup>
         )}

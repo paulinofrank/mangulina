@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApiRole } from "@/lib/adminApiAuth";
 import { upsertEditorialDocument } from "@/lib/editorial/write";
 import { revalidateEditorialDocumentOwner } from "@/lib/editorial/revalidation";
+import { saveAndRefreshEditorialDocument } from "@/lib/editorial/publicationFlow";
 import { loadEditorialDocument } from "@/lib/editorial/data";
 import { validateEditorialDocument } from "@/lib/editorial/validate";
 import type { EditorialLocale } from "@/types/editorialDocument";
@@ -35,9 +36,11 @@ export async function POST(request: Request) {
   const auth = await requireAdminApiRole("editor");
   if (auth.response) return auth.response;
   try {
-    const result = await upsertEditorialDocument(await request.json());
-    await revalidateEditorialDocumentOwner(result.ownerArtistId);
-    return NextResponse.json({ ok: true, document: result });
+    const input = await request.json();
+    const result = await saveAndRefreshEditorialDocument(
+      () => upsertEditorialDocument(input), revalidateEditorialDocumentOwner,
+    );
+    return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Editorial document save failed.";
     const status = message.includes("revision conflict") ? 409 : 400;

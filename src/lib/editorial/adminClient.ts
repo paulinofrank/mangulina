@@ -11,7 +11,7 @@ export type AdminEditorialLoadResult =
   | { ok: false; error: string; issues?: Array<{ path: string; message: string }> };
 
 export type AdminEditorialSaveResult =
-  | { ok: true; document: AdminEditorialDocumentState }
+  | { ok: true; document: AdminEditorialDocumentState; refresh?: { status: "refreshed" | "pending" } }
   | { ok: false; error: string; issues?: Array<{ path: string; message: string }> };
 
 export type EditorialSavePayload = {

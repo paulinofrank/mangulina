@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import type { User } from "@supabase/supabase-js";
 import { createServiceRoleClient } from "@/lib/supabaseService";
 import {
+  isMuseReviewOwner,
   resolveAdminAccessProfile,
   type AdminAccessProfile,
   type AdminRole,
@@ -38,6 +39,10 @@ export function getAdminEmailAllowlist() {
     .split(",")
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
+}
+
+export function canReviewMuseChanges(user: User | null, profile: AdminAccessProfile | null) {
+  return isMuseReviewOwner(user, profile, process.env.MANGULINA_MCP_OWNER_ID, getAdminEmailAllowlist());
 }
 
 export function normalizeAdminEmail(email: unknown) {

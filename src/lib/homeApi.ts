@@ -8,7 +8,7 @@ import type {
   MostAwardedArtistSummary,
 } from "@/types/home";
 import type { Artist } from "@/types/music";
-import { getRecordingViews7d, getArtistViews7d } from "@/lib/analyticsRollups";
+import { getRecordingViews7d } from "@/lib/analyticsRollups";
 import { HOME_ARTIST_CARD_LIMIT, HOME_SONG_CARD_LIMIT } from "@/lib/homepageLimits";
 import {
   HOMEPAGE_CACHE_SECONDS,
@@ -84,7 +84,6 @@ async function loadHomeData(locale: EditorialLocale) {
     .single());
 
   const recordingViews7dPromise = getRecordingViews7d();
-  const artistViews7dPromise = getArtistViews7d();
   const allTimeTrendingPromise = startRequest(supabase
     .from("recordings_with_release_info")
     .select("recording_id, recording_title, views, release_id, artist_id, artist_name")
@@ -140,14 +139,6 @@ async function loadHomeData(locale: EditorialLocale) {
     .gt("views", 0)
     .order("views", { ascending: false, nullsFirst: false })
     .limit(HOME_ARTIST_CARD_LIMIT));
-  const risingResponsePromise = startRequest(supabase
-    .from("artists")
-    .select(artistFields)
-    .eq("status", "published")
-    .contains("artist_tags", ["emerging"])
-    .gt("views", 0)
-    .order("views", { ascending: false, nullsFirst: false })
-    .limit(HOME_ARTIST_CARD_LIMIT * 4));
   const legendsResponsePromise = startRequest(supabase
     .from("artists")
     .select(artistFields)
@@ -491,31 +482,6 @@ async function loadHomeData(locale: EditorialLocale) {
       views: a.views,
     }));
 
-  // 11. Rising Stars — emerging-tagged artists ranked by REAL last-7-day views
-  // (weekly trending), with all-time `views` as a tiebreak so the section is
-  // the 7-day window is sparse. Artists without either signal do not qualify.
-  const [risingResponse, artistViews7d] = await Promise.all([
-    risingResponsePromise,
-    artistViews7dPromise,
-  ]);
-
-  const risingStars: ArtistSummary[] =
-    ((risingResponse.data as ArtistSummary[]) || [])
-      .map((a) => ({ a, v7: artistViews7d.get(a.id) || 0 }))
-      .filter(({ a, v7 }) => hasPositiveRecentOrAllTimeViews(v7, a.views))
-      .sort((x, y) => y.v7 - x.v7 || Number(y.a.views || 0) - Number(x.a.views || 0))
-      .slice(0, HOME_ARTIST_CARD_LIMIT)
-      .map(({ a }) => ({
-        id: a.id,
-        slug: a.slug,
-        name: a.name,
-        type: a.type,
-        province: a.province,
-        has_image: a.has_image,
-        image_updated_at: a.image_updated_at,
-        views: a.views,
-      }));
-
   // 12. Top Legends Artists
   const legendsResponse = await legendsResponsePromise;
 
@@ -542,7 +508,6 @@ async function loadHomeData(locale: EditorialLocale) {
     christianArtists,
     mostAwardedArtists,
     classicalArtists,
-    risingStars,
     legendsArtists,
   };
 }

@@ -6,9 +6,11 @@ import { getRecordingIdentitySummaries } from "@/lib/recordingIdentity";
 import {
   ARTIST_WORK_CREDIT_ROLES,
   RECORDING_PERFORMER_ROLES,
+  RECORDING_BILLED_PERFORMER_FILTER,
   compareArtistWorkCreditRoles,
   isArtistWorkCreditRole,
   normalizeArtistWorkCreditRole,
+  normalizeArtistRecordingCreditRole,
 } from "@/lib/artistWorkCreditRoles";
 import {
   groupPortfolioRecordings,
@@ -171,7 +173,7 @@ async function getRecordingPortfolio(artistId: string): Promise<PortfolioRecordi
     .from("recording_credits")
     .select("id,recording_id,artist_id,role,credited_as,display_order,metadata,created_at,recording:recordings!inner(id,title,slug,work_id,recording_year,disambiguation,duration,artist_id,artist:artists(id,name,slug,status,has_image,image_updated_at),work:works(id,preferred_title))")
     .eq("artist_id", artistId)
-    .in("role", [...ARTIST_WORK_CREDIT_ROLES]);
+    .or(`role.in.(${ARTIST_WORK_CREDIT_ROLES.join(",")}),and(role.eq.performer,metadata->>instrument.in.(piano,accordion))`);
 
   if (creditError) {
     console.error("Recording portfolio credit query failed:", creditError);
@@ -185,7 +187,7 @@ async function getRecordingPortfolio(artistId: string): Promise<PortfolioRecordi
   // Instruments are private relations; use the public projection's visibility
   // checks rather than a privileged client or exposing those tables.
   const instrumentRecordingIds = [...new Set(credits.filter((credit) =>
-    ["instrumentalist", "pianist"].includes(normalizeArtistWorkCreditRole(credit.role)),
+    ["instrumentalist", "pianist"].includes(normalizeArtistRecordingCreditRole(credit.role, credit.metadata)),
   ).map((credit) => credit.recording_id))];
   const instrumentsByRecording = new Map<string, NonNullable<PortfolioRecording["instruments"]>>();
   for (let offset = 0; offset < instrumentRecordingIds.length; offset += 10) {
@@ -194,7 +196,8 @@ async function getRecordingPortfolio(artistId: string): Promise<PortfolioRecordi
       if (error) { console.error("Portfolio instrument query failed:", error); return; }
       const details = (data ?? []) as { identity_id: string; role: string; instruments?: NonNullable<PortfolioRecording["instruments"]> }[];
       const instruments = details.filter((credit) => credit.identity_id === artistId &&
-        ["instrumentalist", "pianist"].includes(normalizeArtistWorkCreditRole(credit.role)))
+        (["instrumentalist", "pianist"].includes(normalizeArtistWorkCreditRole(credit.role)) ||
+          (credit.role === "performer" && Boolean(credit.instruments?.length))))
         .flatMap((credit) => credit.instruments ?? []);
       instrumentsByRecording.set(id, [...new Map(instruments.map((instrument) => [instrument.code, instrument])).values()]);
     }));
@@ -207,6 +210,7 @@ async function getRecordingPortfolio(artistId: string): Promise<PortfolioRecordi
         .select("recording_id,artist_id,external_contributor_id,role,credited_as,display_order,metadata,artist:artists(id,name,slug,status,has_image,image_updated_at)")
         .in("recording_id", recordingIds)
         .in("role", [...RECORDING_PERFORMER_ROLES])
+        .or(RECORDING_BILLED_PERFORMER_FILTER)
         .eq("artist.status", "published"),
       supabase
         .from("tracks")
@@ -269,7 +273,7 @@ async function getRecordingPortfolio(artistId: string): Promise<PortfolioRecordi
 
   const creditsByRecording = new Map<string, RecordingCreditRow[]>();
   for (const credit of credits) {
-    if (!isArtistWorkCreditRole(credit.role)) continue;
+    if (!isArtistWorkCreditRole(normalizeArtistRecordingCreditRole(credit.role, credit.metadata))) continue;
     creditsByRecording.set(credit.recording_id, [
       ...(creditsByRecording.get(credit.recording_id) ?? []),
       credit,
@@ -281,7 +285,7 @@ async function getRecordingPortfolio(artistId: string): Promise<PortfolioRecordi
     const firstCredit = recordingCredits[0];
     const recording = firstRelated(firstCredit.recording);
     if (!recording) continue;
-    const roles = [...new Set(recordingCredits.map((credit) => normalizeArtistWorkCreditRole(credit.role)))]
+    const roles = [...new Set(recordingCredits.map((credit) => normalizeArtistRecordingCreditRole(credit.role, credit.metadata)))]
       .sort(compareArtistWorkCreditRoles);
     const selectedRelease = [...(releasesByRecording.get(recording.id) ?? [])].sort(compareReleases)[0] ?? null;
     const performerRows = [...(performersByRecording.get(recording.id) ?? [])].sort(
@@ -376,6 +380,7 @@ async function getEditorialPortfolio(artistId: string): Promise<PortfolioRecordi
     recordingIds.length
       ? supabase.from("recording_credits").select("recording_id")
         .eq("artist_id", artistId).in("role", [...RECORDING_PERFORMER_ROLES])
+        .or(RECORDING_BILLED_PERFORMER_FILTER)
         .in("recording_id", recordingIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
@@ -484,6 +489,7 @@ async function getCompositionPortfolio(artistId: string): Promise<PortfolioRecor
   const { data: selfCredits, error: selfCreditError } = candidates.length
     ? await supabase.from("recording_credits").select("recording_id")
       .eq("artist_id", artistId).in("role", [...RECORDING_PERFORMER_ROLES])
+      .or(RECORDING_BILLED_PERFORMER_FILTER)
       .in("recording_id", candidates.map((recording) => recording.id))
     : { data: [], error: null };
   if (selfCreditError) throw selfCreditError;
@@ -537,7 +543,7 @@ async function getCompositionPortfolio(artistId: string): Promise<PortfolioRecor
 export function getArtistWorksPortfolio(artistId: string): Promise<PortfolioWork[]> {
   return unstable_cache(
     loadArtistWorksPortfolio,
-    ["artist-works-portfolio-v22", artistId],
+    ["artist-works-portfolio-v23", artistId],
     {
       // Caps the artist profile route's TTL if shortened — see
       // ARTIST_PROFILE_REVALIDATE_SECONDS. Invalidated on demand by

@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { getAdminAccessProfile } from "@/lib/adminAccess";
+import { canReviewMuseChanges, getAdminAccessProfile } from "@/lib/adminAccess";
 import AdminPortalContent from "./AdminPortalContent";
 
 type AdminTool = {
@@ -27,6 +27,11 @@ const ADMIN_TOOLS_CONFIG: Omit<AdminTool, "title" | "eyebrow" | "description">[]
     href: "/admin/catalog-statistics",
     status: "available",
     icon: "analytics",
+  },
+  {
+    href: "/admin/draft-musicians",
+    status: "available",
+    icon: "contributors",
   },
   {
     href: "/admin/works-credits",
@@ -79,6 +84,12 @@ const ADMIN_TOOLS_CONFIG: Omit<AdminTool, "title" | "eyebrow" | "description">[]
     icon: "reviews",
   },
   {
+    href: "/admin/muse-review",
+    status: "available",
+    minimumRole: "owner",
+    icon: "reviews",
+  },
+  {
     href: "/admin/contributors",
     status: "available",
     icon: "contributors",
@@ -100,9 +111,12 @@ export default async function AdminPortalPage() {
   const user = await getCurrentUser();
   const profile = await getAdminAccessProfile(user);
   const canManageAccess = profile?.role === "owner" || profile?.role === "admin";
+  const canReviewMuse = canReviewMuseChanges(user, profile);
 
   const visibleAdminTools = ADMIN_TOOLS_CONFIG.filter(
-    (tool) => tool.minimumRole !== "admin" || canManageAccess,
+    (tool) => tool.minimumRole === "owner"
+      ? canReviewMuse
+      : tool.minimumRole !== "admin" || canManageAccess,
   );
 
   return (

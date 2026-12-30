@@ -67,6 +67,7 @@ export function creditItems(credits: RawCredit[]) {
   return credits.map((credit) => ({
     role: credit.role ?? "", name: credit.display_name,
     slug: credit.identity_type === "artist" ? credit.artist_slug : null,
+    profilePending: credit.identity_type === "artist" && (credit.profile_pending === true || !credit.artist_slug),
     externalContributorId: credit.identity_type === "external_contributor" ? credit.identity_id : null,
     country: credit.country,
     roleFamily: credit.role_family,
