@@ -193,7 +193,7 @@ async function ReleaseTrackList({ tracks }: { tracks: ReleaseTrack[] }) {
                 </span>
 
                 {href ? (
-                  <Link href={href} className="group min-w-0">
+                  <Link href={href} prefetch={false} className="group min-w-0">
                     {title}
                   </Link>
                 ) : (

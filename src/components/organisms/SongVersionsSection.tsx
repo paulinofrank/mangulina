@@ -16,7 +16,7 @@ export default async function SongVersionsSection({ context, workPage = false, l
     {workPage && <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-(--color-wikicrimson)">{t("work")}</h2>
       {work ? <>
-        <Link href={`/songs/${workSongSlug(work)}`} className="text-lg text-(--color-flagblue) hover:underline">{work.title}</Link>
+        <Link href={`/songs/${workSongSlug(work)}`} prefetch={false} className="text-lg text-(--color-flagblue) hover:underline">{work.title}</Link>
         <p className="mt-2 text-sm text-gray-600">{t("workExplanation")}</p>
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {work.composition_year && <div><dt className="text-gray-500">{t("compositionYear")}</dt><dd>{work.composition_year}</dd></div>}
@@ -47,7 +47,7 @@ export default async function SongVersionsSection({ context, workPage = false, l
         {workPage && <header>
           <h3 className="text-lg font-medium text-(--color-flagblue)">{recording.title}</h3>
           {recording.artist_name && <p className="mt-1 text-sm text-gray-600">{recording.artist_slug
-            ? <Link href={`/artists/${recording.artist_slug}`} className="hover:underline">{recording.artist_name}</Link> : recording.artist_name}</p>}
+            ? <Link href={`/artists/${recording.artist_slug}`} prefetch={false} className="hover:underline">{recording.artist_name}</Link> : recording.artist_name}</p>}
           {versionLabels.length > 0 && <p className="mt-2 text-sm text-gray-600">{versionLabels.join(" · ")}</p>}
           {hasCardFacts && cardFacts && (
             <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -56,7 +56,7 @@ export default async function SongVersionsSection({ context, workPage = false, l
                   <dt className="text-gray-500">{t("release")}</dt>
                   <dd>
                     {cardFacts.releaseSlug
-                      ? <Link href={`/releases/${cardFacts.releaseSlug}`} className="text-(--color-flagblue) hover:underline">{cardFacts.releaseTitle}</Link>
+                      ? <Link href={`/releases/${cardFacts.releaseSlug}`} prefetch={false} className="text-(--color-flagblue) hover:underline">{cardFacts.releaseTitle}</Link>
                       : cardFacts.releaseTitle}
                   </dd>
                 </div>
@@ -79,7 +79,7 @@ export default async function SongVersionsSection({ context, workPage = false, l
         <SongPersonnelCredits workCredits={creditItems(context.work_credits)} recordingCredits={creditItems(displayedRecordingCredits)}
           labelName={labelName} releaseInfo={releaseInfo} />
         <SongPlatformLinksSection recordingId={recording.id} links={recording.platform_links} />
-        {workPage && <Link href={`/songs/${recording.slug ?? recording.id}`} className="inline-block text-sm text-(--color-flagblue) hover:underline">{t("recordingDetails")}</Link>}
+        {workPage && <Link href={`/songs/${recording.slug ?? recording.id}`} prefetch={false} className="inline-block text-sm text-(--color-flagblue) hover:underline">{t("recordingDetails")}</Link>}
       </article>;
     })}
   </section>;
