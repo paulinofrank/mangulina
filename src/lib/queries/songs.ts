@@ -205,6 +205,12 @@ function firstRelated<T>(value: T | T[] | null | undefined): T | null {
 // SONG BY ID
 // ----------------------
 export async function getSongById(id: string): Promise<SongRecord | null> {
+  return loadSongById(id);
+}
+
+// A successful exact slug lookup already resolved this value. Reuse it rather
+// than reading the same recording again during every uncached page render.
+async function loadSongById(id: string, resolvedSlug?: string): Promise<SongRecord | null> {
   const cleanId = decodeURIComponent(id).trim().replace(/^"|"$/g, "");
 
   if (!(await isPublicRecording(cleanId))) return null;
@@ -232,12 +238,16 @@ export async function getSongById(id: string): Promise<SongRecord | null> {
     song.has_cover_image = rel?.has_cover_image === true;
   }
 
-  const { data: rec } = await supabase
-    .from("recordings")
-    .select("slug")
-    .eq("id", song.recording_id)
-    .maybeSingle();
-  song.recording_slug = rec?.slug ?? null;
+  if (resolvedSlug !== undefined) {
+    song.recording_slug = resolvedSlug;
+  } else {
+    const { data: rec } = await supabase
+      .from("recordings")
+      .select("slug")
+      .eq("id", song.recording_id)
+      .maybeSingle();
+    song.recording_slug = rec?.slug ?? null;
+  }
 
   const editorial = await getRecordingEditorial(song.recording_id);
   return applyEditorial(song, editorial);
@@ -247,6 +257,7 @@ export async function getSongById(id: string): Promise<SongRecord | null> {
 // CREDITS
 // ----------------------
 export type RawCredit = {
+  profile_pending?: boolean;
   role: string | null;
   identity_type: "artist" | "external_contributor";
   identity_id: string;
@@ -347,7 +358,7 @@ export const getSongBySlug = cache(async function getSongBySlug(
     .maybeSingle();
 
   if (!recErr && rec?.id) {
-    return getSongById(rec.id);
+    return loadSongById(rec.id, clean);
   }
 
   // Backward-compat fallback: if param looks like a UUID, treat it as an id.

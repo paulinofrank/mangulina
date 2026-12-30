@@ -1,11 +1,11 @@
 // app/songs/[slug]/page.tsx
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { redirect } from "@/i18n/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getPathname } from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import SongVersionsSection from "@/components/organisms/SongVersionsSection";
 import { getSongContext } from "@/lib/queries/songCatalog";
-import { workSongSlug } from "@/lib/songIdentity";
+import { buildWorkSeoMetadata, buildWorkStructuredData } from "@/lib/workPagePresentation";
 import { getPublicReleaseCoverUrl } from "@/lib/releaseCover";
 import { createPageMetadata, songSeoTitle } from "@/lib/seo";
 
@@ -74,8 +74,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (cleanSlug.startsWith("work-")) {
     const context = await getSongContext("work", cleanSlug.slice(5));
     const t = await getTranslations({ locale, namespace: "songCatalog" });
-    return createPageMetadata({ title: context?.work?.title ?? t("title"),
-      description: t("description"), path: `/songs/${cleanSlug}`, locale, noIndex: !context?.work });
+    return createPageMetadata(
+      buildWorkSeoMetadata(context, cleanSlug, locale, t("title"), t("description")),
+    );
   }
 
   const song = await getSongBySlug(cleanSlug);
@@ -99,7 +100,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return createPageMetadata({
     title: songSeoTitle(song, locale),
     description,
-    path: `/songs/${slug}`,
+    path: `/songs/${song.recording_slug ?? cleanSlug}`,
     image,
     openGraphType: "music.song",
     locale,
@@ -114,15 +115,20 @@ export default async function SongProfilePage({ params }: PageProps) {
   const cleanSlug = cleanSongParam(slug);
 
   if (cleanSlug.startsWith("work-")) {
-    const context = await getSongContext("work", cleanSlug.slice(5));
+    const [context, tNav, tCatalog] = await Promise.all([
+      getSongContext("work", cleanSlug.slice(5)),
+      getTranslations({ locale, namespace: "navigation" }),
+      getTranslations({ locale, namespace: "songCatalog" }),
+    ]);
     if (!context?.work) notFound();
+    const workStructuredData = buildWorkStructuredData(context, locale, {
+      home: tNav("home"),
+      songs: tCatalog("title"),
+    });
     return <MainWrapper><PageSection className="mt-4">
       <div className="mx-auto max-w-5xl space-y-5">
         <h1 className="text-3xl font-semibold text-(--color-flagblue)">{context.work.title}</h1>
-        <JsonLd data={{ "@context": "https://schema.org", "@type": "MusicComposition",
-          name: context.work.title, url: absoluteUrl(`/songs/${workSongSlug(context.work)}`,locale),
-          recordedAs: context.recordings.map((recording) => ({ "@type": "MusicRecording", name: recording.title,
-            url: absoluteUrl(`/songs/${workSongSlug(context.work!)}#recording-${recording.id}`,locale) })) }} />
+        <JsonLd data={workStructuredData} />
         <SongVersionsSection context={context} workPage />
       </div>
     </PageSection></MainWrapper>;
@@ -131,7 +137,10 @@ export default async function SongProfilePage({ params }: PageProps) {
   const song = await getSongBySlug(cleanSlug);
   if (!song) notFound();
   if (song.recording_slug && song.recording_slug !== cleanSlug) {
-    redirect({ href: `/songs/${song.recording_slug}`, locale });
+    permanentRedirect(getPathname({
+      locale,
+      href: `/songs/${song.recording_slug}`,
+    }));
   }
 
   const recordingId = song.recording_id;

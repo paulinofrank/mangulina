@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { legacyGenreRedirects } from "./src/lib/legacyGenreRedirects";
+import { wwwHostRedirects } from "./src/lib/canonicalRedirect";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -23,6 +24,7 @@ const nextConfig: NextConfig = {
 
   async redirects() {
     return [
+      ...wwwHostRedirects,
       ...legacyGenreRedirects,
       {
         source: "/artists/manuel-de-jesus-jimenez-ortega",

@@ -203,6 +203,7 @@ function getToolKey(href: string): string {
   const keyMap: Record<string, string> = {
     analytics: "analytics",
     "catalog-statistics": "catalogStatistics",
+    "draft-musicians": "draftMusicians",
     artists: "artists",
     releases: "releases",
     recordings: "recordings",
@@ -212,6 +213,7 @@ function getToolKey(href: string): string {
     awards: "awards",
     "platform-links": "platformLinks",
     "editorial-integrity": "editorialIntegrity",
+    "muse-review": "museReview",
     "creative-works": "creativeWorks",
     "works-credits": "creativeWorks",
     "authoritative-works": "works",

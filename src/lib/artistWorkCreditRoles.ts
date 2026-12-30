@@ -20,6 +20,9 @@ export const ARTIST_WORK_CREDIT_ROLES = [
   "remixer",
   "instrumentalist",
   "pianist",
+  "guitar",
+  "bass",
+  "drums",
   "backing_vocalist",
 ] as const;
 
@@ -37,8 +40,23 @@ export const RECORDING_PERFORMER_ROLES = [
   "featured_artist",
 ] as const;
 
+// Historical performer rows with a documented instrument describe session
+// musicians, so they do not establish headline billing or self-performance.
+export const RECORDING_BILLED_PERFORMER_FILTER =
+  "role.neq.performer,metadata->>instrument.is.null,metadata->>instrument.not.in.(piano,accordion)";
+
 export function normalizeArtistWorkCreditRole(role: string): string {
-  return role.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const normalized = role.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return ["guitar", "bass", "drums"].includes(normalized) ? "instrumentalist" : normalized;
+}
+
+// Some historical instrumental credits used the general performer role.
+export function normalizeArtistRecordingCreditRole(role: string, metadata: unknown): string {
+  const normalized = normalizeArtistWorkCreditRole(role);
+  const instrument = metadata && typeof metadata === "object" && "instrument" in metadata
+    ? metadata.instrument : null;
+  return normalized === "performer" && (instrument === "piano" || instrument === "accordion")
+    ? "instrumentalist" : normalized;
 }
 
 export function isArtistWorkCreditRole(role: string): boolean {

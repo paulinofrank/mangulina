@@ -7,11 +7,11 @@
  *
  * STORAGE CONTRACT. Identifiers are stored WITHOUT scheme or domain:
  *
- *   youtube    "@handle" when the channel has one; otherwise "channel/UC...",
- *              "c/Name" or "user/Name".
- *   instagram  the bare username.
- *   facebook   the bare username, or the bare numeric id for accounts that
- *              never claimed a vanity name.
+ *   youtube    the bare handle/username (e.g. "daniaperezoficial") without "@";
+ *              otherwise "channel/UC...", "c/Name" or "user/Name".
+ *   instagram  the bare username without "@".
+ *   facebook   the bare username without "@", or the bare numeric id for accounts
+ *              that never claimed a vanity name.
  *   website    the exception: it keeps its scheme, because there the value is
  *              a URL and not an identifier.
  *   spotify    the bare 22-character artist ID from open.spotify.com/artist/<id>.
@@ -33,6 +33,35 @@ export function normalizeSocialUsername(value: string | null | undefined) {
 }
 
 /**
+ * Normalizes a YouTube identifier for persistent database storage:
+ * - Full URLs (e.g. "https://www.youtube.com/@username") -> "username"
+ * - Handles with leading "@" (e.g. "@username") -> "username"
+ * - Raw channel paths ("channel/UC...") -> "channel/UC..."
+ * - Legacy vanity paths ("c/Name", "user/Name") -> "c/Name", "user/Name"
+ */
+export function normalizeYoutubeIdentifier(value: string | null | undefined): string | null {
+  if (!value) return null;
+
+  const cleanValue = value.trim();
+  if (!cleanValue) return null;
+
+  const strippedUrl = cleanValue
+    .replace(/^https?:\/\/(www\.)?youtube\.com\//i, "")
+    .replace(/^https?:\/\/youtu\.be\//i, "");
+
+  if (/^channel\//i.test(strippedUrl)) {
+    return strippedUrl.replace(/\/$/, "");
+  }
+
+  if (/^(c|user)\//i.test(strippedUrl)) {
+    return strippedUrl.replace(/\/$/, "");
+  }
+
+  const handle = strippedUrl.replace(/^@/, "").replace(/\/$/, "").trim();
+  return handle || null;
+}
+
+/**
  * Some artists have no YouTube handle, only a raw channel identifier — stored
  * as "channel/UCb8ICkBRCEJOxl5jGSStSOQ". It links correctly but reads as
  * noise, so show the network name instead, the same way a numeric Facebook
@@ -41,8 +70,7 @@ export function normalizeSocialUsername(value: string | null | undefined) {
  * Legacy "c/Name" and "user/Name" paths keep their readable half: those are
  * words the artist chose, not machine identifiers.
  *
- * The youtube.com/... branches stay for values entered through the admin as
- * full URLs. Handles are stored bare, without scheme or domain.
+ * Handles are displayed bare without leading "@".
  */
 export function normalizeYoutubeDisplay(value: string | null | undefined) {
   if (!value) return null;
@@ -52,7 +80,7 @@ export function normalizeYoutubeDisplay(value: string | null | undefined) {
   if (!cleanValue) return null;
 
   if (cleanValue.startsWith("@")) {
-    return cleanValue;
+    return cleanValue.slice(1);
   }
 
   if (/^channel\//i.test(cleanValue) || cleanValue.includes("youtube.com/channel/")) {
@@ -64,7 +92,7 @@ export function normalizeYoutubeDisplay(value: string | null | undefined) {
   }
 
   if (cleanValue.includes("youtube.com/@")) {
-    return `@${cleanValue.split("youtube.com/@")[1].replace(/\/$/, "")}`;
+    return cleanValue.split("youtube.com/@")[1].replace(/\/$/, "");
   }
 
   if (cleanValue.includes("youtube.com/c/")) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import sharp from "sharp";
+import { processArtistImage } from "@/lib/artistImageProcessing";
 
 import { requireAdminApiRole } from "@/lib/adminApiAuth";
 import { revalidateHomepageData } from "@/lib/homepageCache";
@@ -9,14 +9,12 @@ import { createServiceRoleClient } from "@/lib/supabaseService";
 const ORIGINAL_BUCKET = "artists-images-original";
 const PUBLIC_BUCKET = "artists-images";
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
-const MAX_INPUT_PIXELS = 25_000_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MIME_TO_EXTENSION = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
 } as const;
-const FORMAT_TO_EXTENSION = { jpeg: "jpg", png: "png", webp: "webp" } as const;
 
 type UploadAction = "authorize" | "finalize";
 
@@ -126,22 +124,8 @@ export async function POST(request: Request) {
   let output: Buffer;
   try {
     const input = Buffer.from(await original.arrayBuffer());
-    const image = sharp(input, { failOn: "warning", limitInputPixels: MAX_INPUT_PIXELS });
-    const metadata = await image.metadata();
     const expectedExtension = objectPath.slice(objectPath.lastIndexOf(".") + 1);
-    if (
-      !metadata.format ||
-      !(metadata.format in FORMAT_TO_EXTENSION) ||
-      FORMAT_TO_EXTENSION[metadata.format as keyof typeof FORMAT_TO_EXTENSION] !== expectedExtension
-    ) {
-      return jsonError("This file type is not supported.", "unsupported_type", 415);
-    }
-
-    output = await image
-      .rotate()
-      .resize(300, 300, { fit: "cover", position: "centre" })
-      .webp({ quality: 88 })
-      .toBuffer();
+    output = await processArtistImage(input, expectedExtension);
   } catch (error) {
     console.error("Artist image decoding or processing failed:", error);
     return jsonError("This file type is not supported.", "unsupported_type", 415);

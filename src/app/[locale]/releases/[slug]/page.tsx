@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Link, redirect } from "@/i18n/navigation";
-import { notFound } from "next/navigation";
+import { Link } from "@/i18n/navigation";
+import { resolveReleaseRoute } from "@/lib/releaseRouteRedirect";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import MainWrapper from "@/components/layout/MainWrapper";
@@ -240,13 +240,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ReleasePage({ params }: PageProps) {
   const { slug, locale } = await params;
   setRequestLocale(locale);
+  const release = await resolveReleaseRoute(cleanSlug(slug), locale);
   const t = await getTranslations("pages");
-  const release = await getReleaseBySlug(cleanSlug(slug));
-
-  if (!release) notFound();
-  if (release.slug && release.slug !== cleanSlug(slug)) {
-    redirect({ href: `/releases/${release.slug}`, locale });
-  }
   const releasePath = `/releases/${release.slug}`;
   const releaseYear = release.releaseYear ?? release.year;
   const recordingIds = release.tracks

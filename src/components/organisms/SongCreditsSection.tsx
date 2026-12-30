@@ -2,12 +2,13 @@
 // Groups credits by role for a liner-notes style display.
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 export type CreditItem = {
   role: string;
   name: string;
   slug?: string | null;
+  profilePending?: boolean;
   externalContributorId?: string | null;
   country?: string | null;
   roleFamily?: string | null;
@@ -195,6 +196,12 @@ export default function SongCreditsSection({
   const tSong = useTranslations("song");
   const locale = useLocale();
   const [openExternal, setOpenExternal] = useState<CreditItem | null>(null);
+  const [pendingName, setPendingName] = useState<string | null>(null);
+  const pendingDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (pendingName) pendingDialog.current?.showModal();
+    else pendingDialog.current?.close();
+  }, [pendingName]);
   useEffect(() => {
     if (!openExternal) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -280,7 +287,9 @@ export default function SongCreditsSection({
                   <span className="flex flex-wrap gap-x-1.5 gap-y-1">
                     {names.map((credit, index) => (
                       <span key={`${role}-${credit.name}-${credit.slug ?? index}`}>
-                        {credit.slug ? (
+                        {credit.profilePending ? (
+                          <button type="button" onClick={() => setPendingName(credit.name)} className="font-medium text-[#002D62] underline decoration-dotted underline-offset-2 hover:text-[#CE1126]">{credit.name}</button>
+                        ) : credit.slug ? (
                           <Link
                             href={`/artists/${credit.slug}`}
                             className="font-medium text-[#002D62] underline decoration-current/40 underline-offset-2 transition hover:text-[#CE1126] hover:decoration-current"
@@ -317,6 +326,12 @@ export default function SongCreditsSection({
         </dl>
       )}
       {openExternal && <div role="dialog" aria-modal="true" aria-labelledby="external-contributor-name" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpenExternal(null)}><div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}><h3 id="external-contributor-name" className="text-lg font-bold text-[#002D62]">{openExternal.name}</h3><p className="mt-2 text-sm text-gray-600">{externalDescriptions.length ? externalDescriptions.join(" / ") : openExternalCountry ? countryName(openExternalCountry, locale) : tSong("countryNotDocumented")}</p><button type="button" autoFocus onClick={() => setOpenExternal(null)} className="mt-5 rounded-lg border px-4 py-2 text-sm">{tSong("close")}</button></div></div>}
+      <dialog ref={pendingDialog} onClose={() => setPendingName(null)} aria-labelledby="pending-profile-title" className="m-auto w-full max-w-sm rounded-xl bg-white p-6 shadow-xl backdrop:bg-black/40">
+        <h3 id="pending-profile-title" className="text-lg font-bold text-[#002D62]">{tSong("profilePending")}</h3>
+        <p className="mt-2 font-medium">{pendingName}</p>
+        <p className="mt-2 text-sm text-gray-600">{tSong("profilePendingDescription")}</p>
+        <button type="button" autoFocus onClick={() => setPendingName(null)} className="mt-5 rounded-lg border px-4 py-2 text-sm">{tSong("close")}</button>
+      </dialog>
     </section>
   );
 }

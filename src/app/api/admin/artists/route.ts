@@ -7,6 +7,11 @@ import { revalidateEditorialDocumentsReferencingArtist } from "@/lib/editorial/r
 import { hasForbiddenArtistBiographyFields } from "@/lib/editorial/migration";
 import { getArtistBiographyReferences } from "@/lib/editorial/serverLifecycle";
 import { summarizeBiographyReferencesForDelete } from "@/lib/editorial/lifecycle";
+import {
+  normalizeSocialUsername,
+  normalizeSpotifyArtistId,
+  normalizeYoutubeIdentifier,
+} from "@/lib/artistSocialLinks";
 
 // The admin editor is the only complete view of the catalog and is edited
 // against live data, so its reads must never be served from a cache. Without
@@ -185,6 +190,12 @@ export async function POST(request: Request) {
 
   const normalizedArtistData = {
     ...artistData,
+    ...(artistData.instagram !== undefined && { instagram: normalizeSocialUsername(artistData.instagram) }),
+    ...(artistData.facebook !== undefined && { facebook: normalizeSocialUsername(artistData.facebook) }),
+    ...(artistData.youtube !== undefined && { youtube: normalizeYoutubeIdentifier(artistData.youtube) }),
+    ...(artistData.spotify !== undefined && {
+      spotify: normalizeSpotifyArtistId(artistData.spotify) ?? (artistData.spotify ? artistData.spotify.trim() || null : null),
+    }),
     image_updated_at:
       artistData.has_image === true && !artistData.image_updated_at
         ? new Date().toISOString()

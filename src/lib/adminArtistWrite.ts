@@ -1,3 +1,9 @@
+import {
+  normalizeSocialUsername,
+  normalizeSpotifyArtistId,
+  normalizeYoutubeIdentifier,
+} from "@/lib/artistSocialLinks";
+
 // Pure payload construction for the admin artists editor.
 // Extracted from the editor so the diffing that protects concurrent edits can
 // be tested without mounting the React page.
@@ -110,10 +116,10 @@ export function buildArtistWrite(form: ArtistForm) {
     aliases: parseCsv(form.aliases),
 
     website: nullable(form.website),
-    facebook: nullable(form.facebook),
-    instagram: nullable(form.instagram),
-    youtube: nullable(form.youtube),
-    spotify: nullable(form.spotify),
+    facebook: normalizeSocialUsername(form.facebook),
+    instagram: normalizeSocialUsername(form.instagram),
+    youtube: normalizeYoutubeIdentifier(form.youtube),
+    spotify: normalizeSpotifyArtistId(form.spotify) ?? nullable(form.spotify),
 
     gender: nullable(form.gender),
     disambiguation: nullable(form.disambiguation),
