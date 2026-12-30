@@ -40,6 +40,11 @@ export function revalidateArtistDirectories() {
   revalidateTag(PUBLIC_ARTIST_DIRECTORY_CACHE_TAG, { expire: 0 });
 }
 
+/** Biography edits affect page output, not directory or portfolio data. */
+export function revalidateArtistBiographyPages(slug: string) {
+  for (const path of getArtistProfileRevalidationPaths(slug)) revalidatePath(path);
+}
+
 /**
  * Invalidates every artist profile and directory in one call.
  *

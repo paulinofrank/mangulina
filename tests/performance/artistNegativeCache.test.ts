@@ -8,7 +8,15 @@ Object.defineProperty(globalThis, 'AsyncLocalStorage', {value:AsyncLocalStorage,
 const require = createRequire(import.meta.url);
 const {workAsyncStorage} = require('next/dist/server/app-render/work-async-storage.external.js');
 const {getImplicitTags} = require('next/dist/server/lib/implicit-tags.js');
-const {revalidateArtistProfile} = await import('../../src/lib/revalidateArtistProfile');
+const {revalidateArtistProfile, revalidateArtistBiographyPages} = await import('../../src/lib/revalidateArtistProfile');
+
+test('biography refresh expires only its concrete page tags, leaving directories and portfolios cached', () => {
+  const store = {incrementalCache:{}, route:'/api/admin/editorial-documents', page:'/api/admin/editorial-documents/route', pendingRevalidatedTags:[] as {tag:string}[]};
+  workAsyncStorage.run(store, () => revalidateArtistBiographyPages('mike-alid'));
+  assert.deepEqual(store.pendingRevalidatedTags.map(({tag}) => tag).sort(), [
+    '_N_T_/artists/mike-alid', '_N_T_/en/artists/mike-alid', '_N_T_/es/artists/mike-alid',
+  ].sort());
+});
 
 test('artist publication invalidates concrete locale URLs, including cached 404s', async () => {
   const store = {incrementalCache:{}, route:'/api/admin/artists', page:'/api/admin/artists/route', pendingRevalidatedTags:[] as {tag:string}[]};

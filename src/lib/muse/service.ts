@@ -278,7 +278,9 @@ export class MuseService {
       await tx.putProposal({ ...proposal, status: "executed" }, ownerId);
       const result: MutationResult = { outcome: "saved", record, revision: record ? revision(record) : undefined, proposal: { ...proposal, status: "executed" }, refreshArtists };
       await tx.audit(randomUUID(), revision({ id, ownerId, expectedProposalRevision }), result, before, `Owner approved: ${proposal.reason}`, proposal.evidence, ownerId);
-      return { outcome: "executed" as const, record, refreshArtists, photoApplied: proposal.action === "photo" };
+      const biographyOwnerArtistId = proposal.kind === "biographies"
+        ? String(record?.owner_artist_id ?? before.owner_artist_id) : undefined;
+      return { outcome: "executed" as const, record, refreshArtists, photoApplied: proposal.action === "photo", biographyOwnerArtistId };
     }).catch(error => {
       if (mediaAttempted) throw new Error("Owner-approved photo storage may already have changed, even if database completion failed. Stop and inspect the portrait, backup and decision before retrying.");
       throw error;

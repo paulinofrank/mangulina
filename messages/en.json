@@ -1917,6 +1917,7 @@
       "backToAdmin": "Back to Admin"
     },
     "editorialToolbar": {
+      "refreshPending": "Biography saved. The public page refresh is pending; do not repeat the save. Refresh the artist page cache separately.",
       "toolbarLabel": "Biography formatting",
       "blockStylesGroup": "Block styles",
       "inlineGroup": "Inline formatting",

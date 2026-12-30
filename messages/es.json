@@ -1930,6 +1930,7 @@
       "backToAdmin": "Volver a Admin"
     },
     "editorialToolbar": {
+      "refreshPending": "Biografía guardada. La actualización de la página pública está pendiente; no repitas el guardado. Actualiza la caché de la página del artista por separado.",
       "toolbarLabel": "Formato de biografía",
       "blockStylesGroup": "Estilos de bloque",
       "inlineGroup": "Formato en línea",

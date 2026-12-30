@@ -7,6 +7,7 @@ import { getMuseService } from "@/lib/muse/localStore";
 import { revision } from "@/lib/muse/service";
 import { refreshApprovedMuseArtists } from "@/lib/muse/revalidation";
 import { revalidateHomepageData } from "@/lib/homepageCache";
+import { revalidateEditorialDocumentOwner } from "@/lib/editorial/revalidation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +49,16 @@ export async function POST(request: Request) {
     if (Number(request.headers.get("content-length") ?? 0) > 8192) return NextResponse.json({ ok: false, error: "Review request is too large." }, { status: 413, headers });
     const args = reviewSchema.parse(await request.json());
     const result = await getMuseService().review(args.id, args.expectedProposalRevision, args.resolution, auth.user.id, args.expandedScope);
-    const refresh = await refreshApprovedMuseArtists(result.outcome === "executed" ? result.refreshArtists : []);
+    const biographyOwnerId = result.outcome === "executed" ? result.biographyOwnerArtistId : undefined;
+    // Biography publication runs in this Next request: no authenticated HTTP
+    // round-trip or shared directory/portfolio invalidation is needed.
+    const refresh = biographyOwnerId
+      ? { status: "refreshed" as "refreshed" | "pending" | "skipped", artists: result.refreshArtists }
+      : await refreshApprovedMuseArtists(result.outcome === "executed" ? result.refreshArtists : []);
+    if (biographyOwnerId) {
+      try { await revalidateEditorialDocumentOwner(biographyOwnerId); }
+      catch { refresh.status = "pending"; }
+    }
     if (result.outcome === "executed" && result.photoApplied && result.refreshArtists.length > 0) {
       // Preserve the existing admin photo flow's homepage-image freshness, only
       // after an owner-approved public photo commits. No catalog-wide refresh.
