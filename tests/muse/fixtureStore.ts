@@ -50,6 +50,8 @@ export class FixtureStore implements MuseStore {
         },
         proposal: async id => structuredClone(next.proposals[id] ?? null),
         putProposal: async proposal => { next.proposals[proposal.id] = structuredClone(proposal); },
+        pendingForProfile: async id => structuredClone(Object.values(next.proposals).filter(p => p.status === "requested" && (p.kind === "artists" ? p.recordId : String(p.patch.owner_artist_id ?? p.before.owner_artist_id ?? p.before.id)) === id)),
+        supersede: async (ids, replacement, reason) => { for (const id of ids) if (next.proposals[id]?.status === "requested") next.proposals[id] = { ...next.proposals[id], status: "superseded", supersededBy: replacement, supersededReason: reason }; },
         replay: async (key, fingerprint) => {
           const audit = next.audits.find(a => a.key === key);
           if (audit && audit.fingerprint !== fingerprint) throw new Error("Idempotency key already belongs to a different request.");
@@ -69,6 +71,7 @@ export class FixtureStore implements MuseStore {
     return Object.entries(this.state.records).filter(([key, row]) => key.startsWith(`${kind}:`) && JSON.stringify(row).includes(query)).slice(0, limit).map(([, row]) => structuredClone(row));
   }
   async proposals() { return structuredClone(Object.values(this.state.proposals).filter(p => p.status === "requested")); }
+  async proposalHistory(id: string) { return structuredClone(Object.values(this.state.proposals).filter(p => (p.kind === "artists" ? p.recordId : String(p.patch.owner_artist_id ?? p.before.owner_artist_id ?? p.before.id)) === id)); }
   async recentDraftArtists() {
     const ids = new Set(this.state.audits.flatMap(audit => audit.result.record ? [String(audit.result.record.owner_artist_id ?? audit.result.record.id)] : []));
     return structuredClone(Object.entries(this.state.records).filter(([key, row]) => key.startsWith("artists:") && row.status === "draft" && ids.has(row.id)).map(([, row]) => row));

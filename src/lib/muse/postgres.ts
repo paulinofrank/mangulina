@@ -16,6 +16,8 @@ const tables: Record<ReadableKind, { table: string; title: string }> = {
 const quote = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const rowOf = (rows: Array<{ row: Row }>) => rows[0]?.row ?? null;
+const proposalValue = `(metadata->'muse_proposal') || jsonb_build_object('createdAt', COALESCE(metadata->'muse_proposal'->>'createdAt', requested_at::text), 'status', CASE WHEN status='cancelled' THEN 'superseded' ELSE status END)`;
+const profileValue = `CASE WHEN metadata->'muse_proposal'->>'kind'='artists' THEN metadata->'muse_proposal'->>'recordId' ELSE COALESCE(metadata->'muse_proposal'->'patch'->>'owner_artist_id',metadata->'muse_proposal'->'before'->>'owner_artist_id',metadata->'muse_proposal'->'before'->>'id') END`;
 
 export class PostgresMuseStore implements MuseStore {
   private readonly pool: Pool;
@@ -56,9 +58,35 @@ export class PostgresMuseStore implements MuseStore {
   }
   async proposals() {
     const { rows } = await this.pool.query<{ proposal: Proposal }>(
-      "SELECT metadata->'muse_proposal' AS proposal FROM public.editorial_decisions WHERE decision_type='muse.record_change' AND status='requested' ORDER BY requested_at LIMIT 50",
+      `SELECT ${proposalValue} AS proposal FROM public.editorial_decisions WHERE decision_type='muse.record_change' AND status='requested' ORDER BY requested_at DESC,id DESC LIMIT 201`,
     );
-    return rows.map(row => row.proposal);
+    if (rows.length > 200) throw new Error("The pending proposal set exceeds the bounded review scope.");
+    return rows.map(row => row.proposal).reverse();
+  }
+  async proposalHistory(artistId: string) {
+    const { rows } = await this.pool.query<{ proposal: Proposal }>(`SELECT ${proposalValue} AS proposal FROM public.editorial_decisions
+      WHERE decision_type='muse.record_change' AND (${profileValue})=$1 ORDER BY requested_at DESC,id DESC LIMIT 100`, [artistId]);
+    return rows.map(row => row.proposal).reverse();
+  }
+  async recentDraftArtists() {
+    const { rows } = await this.pool.query<{ row: Row }>(`WITH recent AS (
+      SELECT COALESCE(metadata->'result'->'record'->>'owner_artist_id', metadata->'result'->'record'->>'id') AS artist_id
+      FROM public.editorial_audit_events WHERE metadata->>'integration'='muse' AND metadata->'result'->'record' IS NOT NULL
+      ORDER BY occurred_at DESC, id DESC LIMIT 200
+    ) SELECT to_jsonb(a) AS row FROM public.artists a
+      WHERE a.status='draft' AND a.id::text IN (SELECT artist_id FROM recent)
+      ORDER BY a.updated_at DESC NULLS LAST, a.id LIMIT 50`);
+    return rows.map(row => row.row);
+  }
+  async reviewContext(ids: string[], includeBiographies = true) {
+    if (ids.length > 100 || ids.some(id => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Review scope exceeds the bounded artist set.");
+    if (!ids.length) return { artists: [], biographies: [] };
+    const [artists, biographies] = await Promise.all([
+      this.pool.query<{ row: Row }>("SELECT to_jsonb(a) AS row FROM public.artists a WHERE id=ANY($1::uuid[]) LIMIT 100", [ids]),
+      includeBiographies ? this.pool.query<{ row: Row }>("SELECT to_jsonb(d) AS row FROM public.editorial_documents d WHERE owner_artist_id=ANY($1::uuid[]) AND document_type='artist_biography' LIMIT 201", [ids]) : Promise.resolve({ rows: [] }),
+    ]);
+    if (biographies.rows.length > 200) throw new Error("Biography review scope exceeds the bounded set.");
+    return { artists: artists.rows.map(row => row.row), biographies: biographies.rows.map(row => row.row) };
   }
 }
 
@@ -188,8 +216,21 @@ class PostgresTransaction implements MuseTransaction {
     return [...slugs].sort();
   }
   async proposal(id: string) {
-    const { rows } = await this.db.query<{ proposal: Proposal }>("SELECT metadata->'muse_proposal' AS proposal FROM public.editorial_decisions WHERE id=$1 AND decision_type='muse.record_change' FOR UPDATE", [id]);
+    const { rows } = await this.db.query<{ proposal: Proposal }>(`SELECT ${proposalValue} AS proposal FROM public.editorial_decisions WHERE id=$1 AND decision_type='muse.record_change' FOR UPDATE`, [id]);
     return rows[0]?.proposal ?? null;
+  }
+  async pendingForProfile(artistId: string) {
+    const { rows } = await this.db.query<{ proposal: Proposal }>(`SELECT ${proposalValue} AS proposal FROM public.editorial_decisions
+      WHERE decision_type='muse.record_change' AND status='requested' AND (${profileValue})=$1
+      ORDER BY requested_at,id LIMIT 101 FOR UPDATE`, [artistId]);
+    if (rows.length > 100) throw new Error("This profile has too many pending requests for a bounded revision. Ask the owner to review its history.");
+    return rows.map(row => row.proposal);
+  }
+  async supersede(ids: string[], replacement: string, reason: string) {
+    if (!ids.length) return;
+    await this.db.query(`UPDATE public.editorial_decisions SET status='cancelled',
+      metadata=jsonb_set(metadata,'{muse_proposal}',metadata->'muse_proposal' || jsonb_build_object('status','superseded','supersededBy',$2::text,'supersededReason',$3::text))
+      WHERE id=ANY($1::uuid[]) AND decision_type='muse.record_change' AND status='requested'`, [ids, replacement, reason]);
   }
   async putProposal(proposal: Proposal, ownerId?: string) {
     if (!ownerId) {
