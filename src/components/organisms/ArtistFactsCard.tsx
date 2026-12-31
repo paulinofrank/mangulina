@@ -27,6 +27,7 @@ import {
 type Props = {
   artist: ArtistProfileData;
   shareUrl: string;
+  hideShare?: boolean;
   memberships?: ArtistRelationshipItem[];
   foundedProjects?: ArtistRelationshipItem[];
   ledProjects?: ArtistRelationshipItem[];
@@ -373,6 +374,7 @@ function MembershipList({
 export default function ArtistFactsCard({
   artist,
   shareUrl,
+  hideShare = false,
   memberships = [],
   foundedProjects = [],
   ledProjects = [],
@@ -449,7 +451,7 @@ export default function ArtistFactsCard({
         <h2 className="mb-0 text-xs font-normal uppercase tracking-[0.18em] text-(--color-wikicrimson)">
           {t("artist.technicalSheet")}
         </h2>
-        <ShareButton url={shareUrl} title={artist.name} subject={artist.name} placement="facts" />
+        {!hideShare && <ShareButton url={shareUrl} title={artist.name} subject={artist.name} placement="facts" />}
       </div>
 
       <div className="space-y-4">

@@ -4,14 +4,17 @@ import {
   type Row, type ReadableKind, type WritableKind, type Evidence,
 } from "./schema";
 import { photoSpecSchema, type MusePhotos, type PhotoSpec } from "./photos";
+import { proposalArtistId, reviewProfiles, buildReviewPreview } from "./reviewPresentation";
+import { currentProposals, proposalLane, proposalHistory } from "./proposalLifecycle";
 
 export type Dependencies = Record<string, number | string[]>;
 export type Proposal = {
   id: string; kind: WritableKind; recordId: string; action: "create" | "edit" | "publish" | "delete" | "photo" | "duplicate_flag";
   before: Row; patch: Record<string, unknown>; dependencies: Dependencies;
-  reason: string; evidence: Evidence; status: "requested" | "executed" | "rejected";
+  reason: string; evidence: Evidence; status: "requested" | "executed" | "rejected" | "superseded";
+  createdAt?: string; supersededBy?: string; supersededReason?: string;
 };
-export type MutationResult = { outcome: "saved" | "approval_required" | "rejected" | "flagged"; record?: Row; revision?: string; proposal?: Proposal; photo?: PhotoSpec; refreshArtists?: string[] };
+export type MutationResult = { outcome: "saved" | "approval_required" | "rejected" | "flagged"; record?: Row; revision?: string; proposal?: Proposal; photo?: PhotoSpec; refreshArtists?: string[]; supersededRequestIds?: string[] };
 export interface MuseTransaction {
   get(kind: ReadableKind, id: string): Promise<Row | null>;
   dependencies(kind: WritableKind, row: Row): Promise<Dependencies>;
@@ -22,6 +25,8 @@ export interface MuseTransaction {
   publicArtistSlugs(kind: WritableKind, before: Row, after: Row | undefined): Promise<string[]>;
   proposal(id: string): Promise<Proposal | null>;
   putProposal(proposal: Proposal, ownerId?: string): Promise<void>;
+  pendingForProfile(artistId: string): Promise<Proposal[]>;
+  supersede(ids: string[], replacement: string, reason: string): Promise<void>;
   replay(key: string, fingerprint: string): Promise<MutationResult | null>;
   audit(key: string, fingerprint: string, result: MutationResult, before: Row | null, reason: string, evidence: Evidence, ownerId?: string): Promise<void>;
 }
@@ -29,6 +34,9 @@ export interface MuseStore {
   transaction<T>(fn: (tx: MuseTransaction) => Promise<T>): Promise<T>;
   search(kind: ReadableKind, query: string, limit: number): Promise<Row[]>;
   proposals(): Promise<Proposal[]>;
+  proposalHistory(artistId: string): Promise<Proposal[]>;
+  recentDraftArtists(): Promise<Row[]>;
+  reviewContext(ids: string[], includeBiographies?: boolean): Promise<{ artists: Row[]; biographies: Row[] }>;
 }
 
 function canonical(value: unknown): string {
@@ -40,7 +48,9 @@ export function revision(value: unknown) { return createHash("sha256").update(ca
 const hasDependencies = (deps: Dependencies) => Object.values(deps).some(n => typeof n === "number" && n > 0);
 
 async function assertDraft(tx: MuseTransaction, kind: WritableKind, row: Row, deps: Dependencies) {
-  const affecting = Object.fromEntries(Object.entries(deps).filter(([key]) => !key.startsWith("editorial_documents.owner_artist_id.draft")));
+  // Own biography rows are not changed by edits to a draft artist's fields.
+  // Published biography CONTENT still fails row.status === draft below.
+  const affecting = Object.fromEntries(Object.entries(deps).filter(([key]) => kind !== "artists" || !/^editorial_documents\.owner_artist_id(?:\.|$)/.test(key)));
   if (row.status !== "draft" || hasDependencies(affecting)) return false;
   if (kind === "biographies") {
     const owner = await tx.get("artists", String(row.owner_artist_id));
@@ -51,6 +61,29 @@ async function assertDraft(tx: MuseTransaction, kind: WritableKind, row: Row, de
 
 export class MuseService {
   constructor(private readonly store: MuseStore, private readonly photos?: MusePhotos) {}
+
+  private async queue(tx: MuseTransaction, proposal: Proposal) {
+    proposal.createdAt = new Date().toISOString();
+    const prior = (await tx.pendingForProfile(proposalArtistId(proposal))).filter(p => proposalLane(p) === proposalLane(proposal));
+    const latest = prior.at(-1);
+    if (proposal.action === "edit" && latest && revision(latest.before) === revision(proposal.before)) {
+      // Preserve earlier proposed fields only on the same stored revision.
+      const incoming = new Set(Object.keys(proposal.patch));
+      proposal.patch = parsePatch(proposal.kind, { ...latest.patch, ...proposal.patch });
+      proposal.evidence = [...latest.evidence.filter(e => !incoming.has(e.field)), ...proposal.evidence];
+      requireFieldEvidence(Object.keys(proposal.patch), proposal.evidence);
+      await tx.validate(proposal.kind, { ...proposal.before, ...proposal.patch });
+    }
+    await tx.putProposal(proposal);
+    await tx.supersede(prior.map(p => p.id), proposal.id, "Replaced by the latest proposal for this protected change. Nothing was applied.");
+    return prior.map(p => p.id);
+  }
+  private async retireDraftEdits(tx: MuseTransaction, kind: WritableKind, before: Row, replacement: string) {
+    const artistId = kind === "artists" ? before.id : String(before.owner_artist_id);
+    const prior = (await tx.pendingForProfile(artistId)).filter(p => p.kind === kind && p.recordId === before.id && p.action === "edit");
+    await tx.supersede(prior.map(p => p.id), `draft-save:${replacement}`, "A fresh edit saved this draft in place. Earlier queued edits were not applied; inspect history for their original intent.");
+    return prior.map(p => p.id);
+  }
 
   private photoStore() {
     if (!this.photos) throw new Error("Photo storage is unavailable.");
@@ -92,11 +125,13 @@ export class MuseService {
           mediaAttempted = true;
           await this.photoStore().apply(spec, processed.output);
           const record = await tx.update("artists", before, { has_image: true, image_updated_at: new Date().toISOString() });
-          result = { outcome: "saved", record, revision: revision(record), photo: spec };
+          const prior = (await tx.pendingForProfile(args.id)).filter(p => p.recordId === args.id && p.action === "photo");
+          await tx.supersede(prior.map(p => p.id), `draft-photo:${args.idempotencyKey}`, "A fresh photo was saved to this draft. Older photo requests were not applied.");
+          result = { outcome: "saved", record, revision: revision(record), photo: spec, supersededRequestIds: prior.map(p => p.id) };
         } else {
           const proposal: Proposal = { id: randomUUID(), kind: "artists", recordId: args.id, action: "photo", before, patch: { photo: spec }, dependencies, reason, evidence, status: "requested" };
-          await tx.putProposal(proposal);
-          result = { outcome: "approval_required", proposal };
+          const supersededRequestIds = await this.queue(tx, proposal);
+          result = { outcome: "approval_required", proposal, supersededRequestIds };
         }
         await tx.audit(args.idempotencyKey, fingerprint, result, before, reason, evidence);
         return result;
@@ -131,8 +166,8 @@ export class MuseService {
       const proposal: Proposal = { id: randomUUID(), kind: "artists", recordId: duplicate.id, action: "duplicate_flag", before: duplicate,
         patch: { retainedArtistId: retained.id, retainedRevision: args.retainedRevision, advisory: "Review only. No merge, transfer, publication or deletion is authorized or executed by this flag." },
         dependencies: {}, reason: args.reason, evidence: args.evidence, status: "requested" };
-      await tx.putProposal(proposal);
-      const result: MutationResult = { outcome: "flagged", proposal };
+      const supersededRequestIds = await this.queue(tx, proposal);
+      const result: MutationResult = { outcome: "flagged", proposal, supersededRequestIds };
       await tx.audit(args.idempotencyKey, fingerprint, result, duplicate, args.reason, args.evidence);
       return result;
     });
@@ -145,10 +180,36 @@ export class MuseService {
     return this.store.transaction(async tx => {
       const record = await tx.get(kind, id);
       if (!record) throw new Error("Record not found.");
-      return { record, revision: revision(record) };
+      const artistId = kind === "artists" ? record.id : String(record.owner_artist_id ?? "");
+      const pending = artistId ? currentProposals(await tx.pendingForProfile(artistId)).find(p => p.kind === kind && p.recordId === id && p.action === "edit") : undefined;
+      const current = pending && revision(pending.before) === revision(record);
+      return { record, revision: revision(record), ...(pending ? { pendingEdit: { id: pending.id, revision: revision(pending), stale: !current, applied: false }, proposedRecord: current ? { ...record, ...pending.patch } : null } : {}) };
     });
   }
-  proposals() { return this.store.proposals(); }
+  async proposals() { return currentProposals(await this.store.proposals()); }
+  async approvalPackages() {
+    const proposals = await this.proposals();
+    const ids = [...new Set(proposals.map(proposalArtistId))].slice(0, 50);
+    return ids.map(artistId => { const changes = proposals.filter(p => proposalArtistId(p) === artistId); return { artistId, currentProposal: { revision: revision(changes), changes }, applied: false }; });
+  }
+  async reviewWorkspace() {
+    const [proposals, drafts] = await Promise.all([this.proposals(), this.store.recentDraftArtists()]);
+    const ids = [...new Set([...drafts.map(row => row.id), ...proposals.map(proposalArtistId)])];
+    const context = await this.store.reviewContext(ids, false);
+    return { proposals: proposals.map(proposal => ({ proposal, revision: revision(proposal) })), profiles: reviewProfiles(context.artists, drafts, proposals) };
+  }
+  async reviewPreview(artistId: string, proposalId: string | undefined, locale: "en" | "es") {
+    const proposals = proposalId ? await this.proposals() : [];
+    const proposal = proposalId ? proposals.find(p => p.id === proposalId) : undefined;
+    if (proposalId && (!proposal || proposalArtistId(proposal) !== artistId)) throw new Error("The request is no longer available for this profile. Refresh the list.");
+    const context = await this.store.reviewContext([artistId]);
+    const artist = context.artists.find(row => row.id === artistId);
+    if (!artist) throw new Error("Artist not found. Refresh the review list.");
+    const target = proposal?.kind === "biographies" && proposal.action !== "create" ? context.biographies.find(row => row.id === proposal.recordId) : artist;
+    const stale = Boolean(proposal && (!target || revision(target) !== revision(proposal.before)));
+    const history = proposalHistory(await this.store.proposalHistory(artistId));
+    return { ...buildReviewPreview(artist, context.biographies, proposal, stale, locale), history };
+  }
 
   async create(input: unknown): Promise<MutationResult> {
     const args = createSchema.parse(input);
@@ -177,8 +238,8 @@ export class MuseService {
       if (existingOwner && existingOwner.status !== "draft") {
         const dependencies = await tx.dependencies("biographies", row);
         const proposal: Proposal = { id: randomUUID(), kind: "biographies", recordId: row.id, action: "create", before: existingOwner, patch: row, dependencies, reason: args.reason, evidence: args.evidence, status: "requested" };
-        await tx.putProposal(proposal);
-        const result: MutationResult = { outcome: "approval_required", proposal };
+        const supersededRequestIds = await this.queue(tx, proposal);
+        const result: MutationResult = { outcome: "approval_required", proposal, supersededRequestIds };
         await tx.audit(args.idempotencyKey, fingerprint, result, existingOwner, args.reason, args.evidence);
         return result;
       }
@@ -216,11 +277,12 @@ export class MuseService {
       let result: MutationResult;
       if (args.action === "edit" && await assertDraft(tx, args.kind, before, dependencies) && !("slug" in args.patch && args.patch.slug !== before.slug)) {
         const record = await tx.update(args.kind, before, args.patch);
-        result = { outcome: "saved", record, revision: revision(record) };
+        const supersededRequestIds = await this.retireDraftEdits(tx, args.kind, before, args.idempotencyKey);
+        result = { outcome: "saved", record, revision: revision(record), supersededRequestIds };
       } else {
         const proposal: Proposal = { id: randomUUID(), kind: args.kind, recordId: args.id, action: args.action, before, patch: args.patch, dependencies, reason: args.reason, evidence: args.evidence, status: "requested" };
-        await tx.putProposal(proposal);
-        result = { outcome: "approval_required", proposal };
+        const supersededRequestIds = await this.queue(tx, proposal);
+        result = { outcome: "approval_required", proposal, supersededRequestIds };
       }
       await tx.audit(args.idempotencyKey, fingerprint, result, before, args.reason, args.evidence);
       return result;
@@ -234,6 +296,7 @@ export class MuseService {
     return this.store.transaction(async tx => {
       const proposal = await tx.proposal(id);
       if (!proposal || proposal.status !== "requested") throw new Error("This request is no longer pending. Reload the review queue.");
+      if (!currentProposals(await tx.pendingForProfile(proposalArtistId(proposal))).some(p => p.id === id)) throw new Error("This older request is in history. Review the current proposal instead.");
       if (revision(proposal) !== expectedProposalRevision) throw new Error("The reviewed proposal changed. Reload before deciding.");
       if (proposal.action === "duplicate_flag") {
         // Acknowledge/dismiss a flag only. Never execute a deletion or merge.
