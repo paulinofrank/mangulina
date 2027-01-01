@@ -7,7 +7,7 @@ import { artistId, bioId, ownerId, fixture, manifest, seedBiography, document } 
 test("draft artist fields update the same UUID despite own published biographies; published prose stays protected", async () => {
   const store = fixture(); seedBiography(store, "published");
   store.state.effects[artistId] = { "editorial_documents.owner_artist_id": 2 };
-  const service = new MuseService(store);
+  const service = new MuseService(store, undefined, "legacy");
   const beforeBiography = store.read("biographies", bioId);
   const result = await service.edit({ kind: "artists", id: artistId, expectedRevision: revision(store.read("artists", artistId)), patch: { primary_role: "musician" }, ...manifest("primary_role") });
   assert.equal(result.outcome, "saved"); assert.equal(result.record?.id, artistId);
@@ -21,7 +21,7 @@ test("draft artist fields update the same UUID despite own published biographies
 });
 
 test("repeated protected edits have one current change, preserve provenance/history, and remain unapplied", async () => {
-  const store = fixture("published"); const service = new MuseService(store);
+  const store = fixture("published"); const service = new MuseService(store, undefined, "legacy");
   const original = store.read("artists", artistId)!;
   const first = await service.edit({ kind: "artists", id: artistId, expectedRevision: revision(original), patch: { name: "Proposed name" }, ...manifest("name") });
   const latest = await service.edit({ kind: "artists", id: artistId, expectedRevision: revision(original), patch: { primary_role: "musician" }, ...manifest("primary_role") });
@@ -42,7 +42,7 @@ test("repeated protected edits have one current change, preserve provenance/hist
 });
 
 test("a fresh draft save archives old edit attempts without replaying their fields or cancelling publication", async () => {
-  const store = fixture("published"); const service = new MuseService(store);
+  const store = fixture("published"); const service = new MuseService(store, undefined, "legacy");
   const old = await service.edit({ kind: "artists", id: artistId, expectedRevision: revision(store.read("artists", artistId)), patch: { aliases: ["Do not auto-apply this old alias"] }, ...manifest("aliases") });
   store.seed("artists", { ...store.read("artists", artistId)!, status: "draft" });
   const publication = await service.request({ kind: "artists", id: artistId, action: "publish", expectedRevision: revision(store.read("artists", artistId)), ...manifest("publish") });
@@ -54,7 +54,7 @@ test("a fresh draft save archives old edit attempts without replaying their fiel
 });
 
 test("legacy repeated requests are grouped into current/history read-only and older IDs cannot be approved", async () => {
-  const store = fixture("published"); const service = new MuseService(store);
+  const store = fixture("published"); const service = new MuseService(store, undefined, "legacy");
   const before = store.read("artists", artistId)!;
   const older: Proposal = { id: randomUUID(), kind: "artists", recordId: artistId, action: "edit", before, patch: { name: "Older attempt" }, dependencies: {}, ...manifest("name"), status: "requested" };
   const current = { ...older, id: randomUUID(), patch: { name: "Latest attempt" } };
@@ -72,7 +72,7 @@ test("legacy repeated requests are grouped into current/history read-only and ol
 
 test("concurrent protected edits retain both fields in the current proposal and preserve shared gates", async () => {
   const store = fixture(); store.state.effects[artistId] = { "work_credits.artist_id": 1 };
-  const service = new MuseService(store); const expectedRevision = revision(store.read("artists", artistId));
+  const service = new MuseService(store, undefined, "legacy"); const expectedRevision = revision(store.read("artists", artistId));
   await Promise.all([
     service.edit({ kind: "artists", id: artistId, expectedRevision, patch: { name: "Proposed name" }, ...manifest("name") }),
     service.edit({ kind: "artists", id: artistId, expectedRevision, patch: { primary_role: "musician" }, ...manifest("primary_role") }),

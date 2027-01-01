@@ -6,7 +6,7 @@ type State = {
   records: Record<string, Row>;
   proposals: Record<string, Proposal>;
   effects: Record<string, Dependencies>;
-  audits: Array<{ key: string; fingerprint: string; result: MutationResult; ownerId?: string }>;
+  audits: Array<{ key: string; fingerprint: string; result: MutationResult; ownerId?: string; workingSnapshot?: Proposal }>;
 };
 export class FixtureStore implements MuseStore {
   state: State = { records: {}, proposals: {}, effects: {}, audits: [] };
@@ -18,6 +18,10 @@ export class FixtureStore implements MuseStore {
       const next = structuredClone(this.state);
       const recordKey = (kind: ReadableKind, row: Row) => `${kind}:${row.id}`;
       const result = await fn({
+        findBiography: async (owner, locale) => structuredClone(Object.entries(next.records).find(([key, row]) => key.startsWith("biographies:") && row.owner_artist_id === owner && row.locale === locale)?.[1] ?? null),
+        workingForProfile: async id => structuredClone(Object.values(next.proposals).find(p => p.action === "working_draft" && p.recordId === id) ?? null),
+        workingForRecord: async (kind, id) => structuredClone(Object.values(next.proposals).find(p => p.action === "working_draft" && ((p.status === "requested" && (p.patch.changes as Array<{kind:string;recordId:string}>).some(c => c.kind === kind && c.recordId === id)) || Boolean((p.patch.resolvedIds as Record<string, string> | undefined)?.[id]))) ?? null),
+        saveWorkingDraft: async proposal => { next.proposals[proposal.id] = structuredClone(proposal); },
         get: async (kind, id) => structuredClone(next.records[`${kind}:${id}`] ?? null),
         dependencies: async (kind, row) => kind === "biographies"
           ? { owner_is_not_draft: next.records[`artists:${row.owner_artist_id}`]?.status === "draft" ? 0 : 1 }
@@ -57,8 +61,8 @@ export class FixtureStore implements MuseStore {
           if (audit && audit.fingerprint !== fingerprint) throw new Error("Idempotency key already belongs to a different request.");
           return audit ? structuredClone(audit.result) : null;
         },
-        audit: async (key, fingerprint, result, _before, _reason, _evidence, ownerId) => {
-          next.audits.push(structuredClone({ key, fingerprint, result, ownerId }));
+        audit: async (key, fingerprint, result, _before, _reason, _evidence, ownerId, workingSnapshot) => {
+          next.audits.push(structuredClone({ key, fingerprint, result, ownerId, workingSnapshot }));
         },
       });
       this.state = next;

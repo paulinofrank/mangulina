@@ -5,62 +5,81 @@ admin load the same project environment, use the existing `DATABASE_URL`, and
 check that it belongs to the configured Supabase project. No separate local
 Supabase stack or `MANGULINA_MCP_DATABASE_URL` setting is needed.
 
-The server supports local transports and the deployed production endpoint;
-**draft writes affect real catalog records**. No account,
+The server supports local transports and the deployed production endpoint.
+**Localhost can connect to the real catalog**: a new artist creates a draft
+identity, while subsequent editorial edits stay in its private working draft
+until owner approval. Use fixtures for local write tests. No account,
 role, credential, schema, grant, policy, auth setting or Supabase SSL setting was
 created or changed during this implementation. No catalog records were modified.
 
-## Permissions
+## One private working draft per profile
+
+Muse edits one private working draft repeatedly. Artist fields, the English and
+Spanish biographies, a staged photo, and explicit publication intent belong to
+that same draft. There are no competing per-edit versions in Muse Review.
+History is kept automatically in the existing append-only audit, including the
+complete private snapshot after each save; it is not an editorial task list.
+
+`get_record.record` is the current working version. Use its `revision` token for
+the next edit, photo or publication request. `savedRecord` and `savedRevision`
+are the unchanged catalog version. Artist reads also return `biographies` with each existing locale's
+canonical UUID and editing revision; read/edit those identities instead of
+creating replacement documents. After every edit, re-read before editing
+another record in the profile: both languages share the same draft revision.
+A revision conflict means re-read and reconcile this same draft, never recreate
+the artist. `search_records` still searches the saved catalog, returning working
+versions of matched artists/biographies. Reuse the verified artist UUID.
+
+`edit_draft` saves allowlisted fields and evidence into the same private snapshot.
+It never updates published catalog content, even for a published biography.
+Repeated biography creation for an existing owner/locale is refused with its
+existing UUID: read it and use `edit_draft` on that same working content.
+A new private biography receives its catalog UUID through the existing governed
+RPC on approval; reads of its private ID resolve to that canonical record afterward.
+Missing biographies stay private until approved; a genuinely new artist is
+created with `status = draft` and is never published by Muse.
+
+Muse Review shows one combined preview, English/Spanish controls and one exact
+approval. It applies only the reviewed draft version. Further Muse edits revoke
+that approval. The owner can save approved changes without publishing a draft
+artist, or explicitly approve publishing the profile and its biographies.
+Publication intent requested through MCP is clearly shown before approval.
+For an already published profile, approving its new/updated biographies publishes
+that reviewed content as part of the same owner action; Muse cannot do so itself.
+Discarding working changes leaves the saved catalog unchanged.
+
+Unrelated saved fields are preserved during approval. Analytics and unrelated
+updates cannot invalidate biography edits. If both the catalog and Muse changed
+the same field differently, the draft is preserved and the conflicting field is
+identified. Muse resolves that explicit field in the same draft. New or changed
+shared dependencies require a refreshed owner preview and explicit acknowledgment.
+Both biographies apply within one catalog transaction, avoiding self-invalidating
+per-language approvals. Deletions are never part of this transaction.
+
+Existing legacy edit/publication/photo requests are projected into one draft on
+read, without applying or rewriting them. The next explicit draft save adopts
+that work and archives its old request identities transactionally. Opening the
+page does not migrate or apply any live records. Separate deletion requests and
+advisory duplicate flags retain their original owner review gates.
 
 | Tool | Behavior |
 | --- | --- |
-| `search_records` | Search up to 50 artists, biographies, recordings, releases, works or genres |
-| `get_record` | Read one catalog record and its current revision |
-| `create_draft` | Create a draft artist or structured English/Spanish biography |
-| `edit_draft` | Edit allowlisted draft fields; queue consequential changes |
-| `request_owner_approval` | Queue publication or deletion of an exact revision |
-| `list_approval_requests` | Read current approval packages for up to 50 profiles |
+| `search_records` | Search up to 50 saved catalog identities; return matching working versions |
+| `get_record` | Read working content/editing token and separate saved catalog content/revision |
+| `create_draft` | Create a new draft artist or stage a missing biography locale; existing locales must use `edit_draft` |
+| `edit_draft` | Keep updating the same private profile working draft; never apply public content |
+| `request_owner_approval` | Add explicit publication intent, or queue a separate exact deletion |
+| `list_approval_requests` | Read one working summary per profile and separate deletion/advisory requests |
 | `list_project_documents` | List bundled rules/references, hashes and link availability |
-| `read_project_document` | Read one explicitly allowlisted Markdown document |
+| `read_project_document` | Read an allowlisted Markdown document |
 | `prepare_artist_photo_upload` | Authorize an immutable staged original upload |
-| `submit_artist_photo` | Validate/process the upload; isolated drafts apply, other targets queue |
-| `flag_duplicate_artist` | Queue an advisory duplicate flag; never merge or delete |
+| `submit_artist_photo` | Validate/process the upload and stage it in the private working draft |
+| `flag_duplicate_artist` | Queue an advisory flag, using catalog `savedRevision` tokens; never merge/delete |
 
-Only isolated artists whose status is exactly `draft` can be edited directly.
-Their own biography ownership rows, including published biographies, do not by
-themselves block private artist-field or photo edits. Those documents are not
-changed by an artist edit. All other shared dependencies remain protected. A biography can be
-edited directly only when both the document and its artist are drafts.
-
-Edits to published or other non-draft records, shared effects, existing slug
-changes, publishing and deletions require owner approval. Creating a biography
-for a non-draft artist also requires approval: even a new draft document can
-change the public biography fallback. Muse cannot pass status in a patch or
-approve a request. Its tool surface has no SQL, generic HTTP, account-management,
-security-management, merge, generic media-upload or approval tool. Artist photos
-use only the scoped flow below; other media types are not supported.
-
-## Existing drafts and proposal history
-
-Search first and reuse the existing artist UUID. Call `create_draft` only for a
-truly new profile. Read `get_record` before editing and use its stored revision.
-Fresh eligible draft edits update that same row, applying only the supplied
-fields. Older pending edit fields are never replayed by a draft save.
-
-Protected edits stay unapplied. A new edit against the same stored baseline
-carries forward earlier proposed fields and their evidence into the current
-candidate; a changed baseline requires a fresh candidate. Superseded attempts
-retain their snapshots, evidence and reason in history and cannot be approved.
-Distinct protected actions (including biography edits, photos, publication and
-deletion) keep their own exact approval gates within one profile package.
-
-`get_record` keeps `record` and `revision` authoritative for saved content. Its
-optional `pendingEdit` and `proposedRecord` describe unapplied work; never copy
-old proposed fields into an eligible draft save without a fresh explicit request.
-`list_approval_requests` returns profile packages with `currentProposal.changes`.
-Existing legacy requests are classified into current/history without applying or
-rewriting them merely by opening the page. Future submissions supersede older
-attempts transactionally. No pending request is automatically executed.
+Muse has no approval, SQL, generic HTTP proxy, account/security-management,
+merge or arbitrary media tool. All catalog application, publishing and shared
+changes require human review. This integration requires owner approval even
+where another editorial workflow permits automatic biography publication.
 
 ## Artist photos and duplicate flags
 
@@ -84,12 +103,12 @@ limits; submission independently enforces the declared size through a bounded
 15-second stream, byte hash, allowed image format and 25-million-pixel decoder
 limit. No caller URL is fetched. Raw image bytes are not sent in MCP JSON.
 
-As requested by the owner, isolated draft photos apply directly; published,
-non-draft or shared targets create a photo proposal. An artist’s own biography
-ownership alone does not block an otherwise eligible draft photo. The current public portrait remains
+Photo submissions only update the private profile working draft, including for
+isolated draft artists. They never replace the public original or portrait until
+the owner approves the exact combined working draft. The current public portrait remains
 untouched while approval is pending. Muse Review provides an owner-authenticated
 preview of the exact normalized image, evidence and dependency acknowledgement.
-Approval rechecks the proposal, artist and dependency revisions and original /
+Approval rechecks the working revision, relevant photo fields, shared scope and original /
 processed hashes. Rejection does not apply the photo. Original and optimized
 replacement remain inside the existing upload flow; any previous public portrait
 is preserved in a non-overwriting backup before replacement.
@@ -177,25 +196,19 @@ second login. An explicit `MANGULINA_MCP_OWNER_ID`, if set, takes precedence.
 Multiple bootstrap admins or membership-only owners require that explicit
 selection. Editors and ordinary admins cannot approve Muse changes.
 
-Muse Review presents profiles rather than raw draft comparisons. Its owner-only
-list includes pending requests and up to 50 recent Muse-touched drafts from the
-latest 200 saved audit operations, including profiles created from scratch with
-no pending request. This is a recent workspace, not a claim that every draft is
-complete or ready to publish. Each profile links to the existing admin editor.
+Muse Review presents profiles with one latest private working preview, a normal
+admin-editor link, and a single draft approval. It includes active working drafts,
+separate protected requests and up to 50 recently Muse-touched saved drafts.
+Evidence remains available in a disclosure; edit history stays behind the scenes.
+The owner-only preview reuses the public portrait, facts and biography renderers
+without opening a public draft URL, adding analytics or changing publication.
+Discography, relationships and other media remain in the normal editor.
 
-The private preview uses the public site's portrait, facts and biography display
-components without opening a draft's public URL, registering analytics or changing
-publication state. Drafts open on their saved working content. Each profile has
-one current proposal area, with separately labeled protected actions and exact
-individual approvals; earlier attempts appear in read-only history. Draft biographies are labeled and still need their own
-publication approval. Preview covers profile details and prose; discography,
-relationships, awards and other media remain in the existing editor. Artist
-references are displayed as text in preview rather than linking to draft URLs.
-Stale requests show current saved content and disable approval until refreshed.
-
-The human reviews the rendered result, evidence and dependent record IDs/revisions.
-Shared effects require explicit acknowledgment. Changed proposals, target records
-or dependency inventories invalidate approval. Artist deletion with dependencies
+The human reviews the combined working result and its evidence.
+Shared effects require explicit acknowledgment. Changes to the working version,
+reviewed fields or shared scope require a refreshed owner review; the working
+draft is retained. Unrelated saved fields and analytics do not invalidate it.
+Artist deletion with dependencies
 or stored media remains blocked until the existing cleanup workflow is completed.
 The user instruction for this integration requires approval even where another
 editorial workflow normally permits biography publication.

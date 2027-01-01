@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     const photoId = new URL(request.url).searchParams.get("photo");
     if (photoId) {
       const id = z.uuid().parse(photoId);
-      const output = await getMuseService().photoPreview(id);
+      const output = await getMuseService().photoPreview(id, new URL(request.url).searchParams.get("revision") ?? undefined);
       return new Response(new Uint8Array(output), { headers: { ...headers, "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" } });
     }
     const params = new URL(request.url).searchParams;
@@ -52,8 +52,11 @@ export async function POST(request: Request) {
     const auth = await owner(request);
     if (auth.response || !auth.user) return auth.response ?? NextResponse.json({ ok: false, error: "Owner authentication required." }, { status: 401, headers });
     if (Number(request.headers.get("content-length") ?? 0) > 8192) return NextResponse.json({ ok: false, error: "Review request is too large." }, { status: 413, headers });
-    const args = reviewSchema.parse(await request.json());
-    const result = await getMuseService().review(args.id, args.expectedProposalRevision, args.resolution, auth.user.id, args.expandedScope);
+    const body = await request.json();
+    const args = body?.mode === "working_draft" ? null : reviewSchema.parse(body);
+    const result = args
+      ? await getMuseService().review(args.id, args.expectedProposalRevision, args.resolution, auth.user.id, args.expandedScope)
+      : await getMuseService().reviewWorkingDraft(body, auth.user.id);
     const biographyOwnerId = result.outcome === "executed" ? result.biographyOwnerArtistId : undefined;
     // Biography publication runs in this Next request: no authenticated HTTP
     // round-trip or shared directory/portfolio invalidation is needed.

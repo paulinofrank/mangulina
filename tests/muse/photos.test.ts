@@ -40,7 +40,7 @@ function storageFixture() {
 async function setup(status = "draft") {
   const store = fixture(status);
   const storage = storageFixture();
-  const service = new MuseService(store, storage.photos);
+  const service = new MuseService(store, storage.photos, "legacy");
   const bytes = await sharp({ create: { width: 640, height: 480, channels: 3, background: "#337799" } }).jpeg().toBuffer();
   const input: PhotoInput = { id: artistId, expectedRevision: revision(store.read("artists", artistId)), mimeType: "image/jpeg", fileSize: bytes.length, sha256: digest(bytes), ...manifest("photo", "photo_identity", "photo_rights") };
   storage.objects.set(`${ARTIST_ORIGINAL_BUCKET}/${photoPath(input)}`, bytes);
