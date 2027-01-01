@@ -11,7 +11,7 @@ import type { ReviewPreview } from "@/lib/muse/reviewPresentation";
 export default function MuseProfilePreview({ preview }: { preview: ReviewPreview }) {
   const t = useTranslations("museReview");
   const { artist, biography } = preview;
-  const imageUrl = preview.photoProposalId ? `/api/admin/muse-review?photo=${encodeURIComponent(preview.photoProposalId)}` : getArtistImageUrlIfAvailable(artist);
+  const imageUrl = preview.photoProposalId ? `/api/admin/muse-review?photo=${encodeURIComponent(preview.photoProposalId)}${preview.photoRevision ? `&revision=${encodeURIComponent(preview.photoRevision)}` : ""}` : getArtistImageUrlIfAvailable(artist);
   return <div className="grid min-w-0 gap-8 p-5 sm:p-8 xl:grid-cols-[230px_minmax(0,1fr)]">
     <aside className="min-w-0 space-y-6">
       <div className="relative mx-auto aspect-square w-full max-w-64 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-black/5">

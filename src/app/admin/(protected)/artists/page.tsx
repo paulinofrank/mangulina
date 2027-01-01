@@ -35,6 +35,7 @@ import ArtistBiographyEditor from "@/components/admin/editorial/ArtistBiographyE
 import ArtistFamilyRelationshipsManager from "@/components/admin/ArtistFamilyRelationshipsManager";
 import { normalizeSearchText, rankSearchText } from "@/lib/searchRanking";
 import { readApiJson } from "@/lib/clientApiResponse";
+import { useMuseReviewAccess } from "@/components/admin/MuseReviewAccess";
 
 type AdminArtist = Artist & {
   sort_name?: string | null;
@@ -560,6 +561,7 @@ function categorizeUnpublishedStatus(status: string | null | undefined): Unpubli
 }
 
 export default function AdminDashboard() {
+  const canReviewMuse = useMuseReviewAccess();
   const t = useTranslations();
   const locale = useLocale();
   const [instrumentCatalog, setInstrumentCatalog] = useState<InstrumentOption[]>([]);
@@ -1703,10 +1705,7 @@ export default function AdminDashboard() {
             </p>
           </div>
 
-          <div className="flex w-fit flex-col items-stretch justify-between">
-            <Link href="/admin/draft-musicians" className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs text-(--color-flagblue)">
-              {locale === "es" ? "Músicos en borrador" : "Draft musicians"}
-            </Link>
+          <div className="flex w-fit flex-col items-stretch justify-between gap-1">
             <Link
               href="/admin"
               className="inline-flex w-fit items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-normal uppercase tracking-[0.18em] text-(--color-flagblue) shadow-sm transition hover:border-(--color-wikicrimson) hover:text-(--color-wikicrimson)"
@@ -1724,6 +1723,14 @@ export default function AdminDashboard() {
             >
               Unpublisheds
             </button>
+            {canReviewMuse && (
+              <Link
+                href="/admin/muse-review"
+                className="inline-flex w-fit items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-normal uppercase tracking-[0.18em] text-(--color-flagblue) shadow-sm transition hover:border-(--color-wikicrimson) hover:text-(--color-wikicrimson)"
+              >
+                Muse Review
+              </Link>
+            )}
           </div>
         </div>
       </header>

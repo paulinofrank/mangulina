@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false },
+  "include": ["src/lib/muse/**/*.ts", "tools/muse-*.ts", "tests/muse/**/*.ts"],
+  "exclude": ["node_modules", ".next"]
+}

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   createSchema, editSchema, requestSchema, photoSchema, duplicateFlagSchema, parsePatch, requireFieldEvidence,
   type Row, type ReadableKind, type WritableKind, type Evidence,
@@ -6,15 +6,17 @@ import {
 import { photoSpecSchema, type MusePhotos, type PhotoSpec } from "./photos";
 import { proposalArtistId, reviewProfiles, buildReviewPreview } from "./reviewPresentation";
 import { currentProposals, proposalLane, proposalHistory } from "./proposalLifecycle";
+import { revision } from "./revision";
+import { WorkingDraftService } from "./workingDraftService";
 
 export type Dependencies = Record<string, number | string[]>;
 export type Proposal = {
-  id: string; kind: WritableKind; recordId: string; action: "create" | "edit" | "publish" | "delete" | "photo" | "duplicate_flag";
+  id: string; kind: WritableKind; recordId: string; action: "create" | "edit" | "publish" | "delete" | "photo" | "duplicate_flag" | "working_draft";
   before: Row; patch: Record<string, unknown>; dependencies: Dependencies;
   reason: string; evidence: Evidence; status: "requested" | "executed" | "rejected" | "superseded";
   createdAt?: string; supersededBy?: string; supersededReason?: string;
 };
-export type MutationResult = { outcome: "saved" | "approval_required" | "rejected" | "flagged"; record?: Row; revision?: string; proposal?: Proposal; photo?: PhotoSpec; refreshArtists?: string[]; supersededRequestIds?: string[] };
+export type MutationResult = { outcome: "saved" | "approval_required" | "rejected" | "flagged"; record?: Row; revision?: string; proposal?: Proposal; photo?: PhotoSpec; refreshArtists?: string[]; supersededRequestIds?: string[]; workingDraft?: import("./workingDraft").DraftSummary };
 export interface MuseTransaction {
   get(kind: ReadableKind, id: string): Promise<Row | null>;
   dependencies(kind: WritableKind, row: Row): Promise<Dependencies>;
@@ -26,9 +28,13 @@ export interface MuseTransaction {
   proposal(id: string): Promise<Proposal | null>;
   putProposal(proposal: Proposal, ownerId?: string): Promise<void>;
   pendingForProfile(artistId: string): Promise<Proposal[]>;
+  workingForProfile(artistId: string): Promise<Proposal | null>;
+  findBiography(ownerId: string, locale: string): Promise<Row | null>;
+  workingForRecord(kind: WritableKind, id: string): Promise<Proposal | null>;
+  saveWorkingDraft(proposal: Proposal): Promise<void>;
   supersede(ids: string[], replacement: string, reason: string): Promise<void>;
   replay(key: string, fingerprint: string): Promise<MutationResult | null>;
-  audit(key: string, fingerprint: string, result: MutationResult, before: Row | null, reason: string, evidence: Evidence, ownerId?: string): Promise<void>;
+  audit(key: string, fingerprint: string, result: MutationResult, before: Row | null, reason: string, evidence: Evidence, ownerId?: string, workingSnapshot?: Proposal): Promise<void>;
 }
 export interface MuseStore {
   transaction<T>(fn: (tx: MuseTransaction) => Promise<T>): Promise<T>;
@@ -39,12 +45,7 @@ export interface MuseStore {
   reviewContext(ids: string[], includeBiographies?: boolean): Promise<{ artists: Row[]; biographies: Row[] }>;
 }
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value && typeof value === "object") return `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
-  return JSON.stringify(value) ?? "null";
-}
-export function revision(value: unknown) { return createHash("sha256").update(canonical(value)).digest("hex"); }
+export { revision } from "./revision";
 const hasDependencies = (deps: Dependencies) => Object.values(deps).some(n => typeof n === "number" && n > 0);
 
 async function assertDraft(tx: MuseTransaction, kind: WritableKind, row: Row, deps: Dependencies) {
@@ -60,7 +61,10 @@ async function assertDraft(tx: MuseTransaction, kind: WritableKind, row: Row, de
 }
 
 export class MuseService {
-  constructor(private readonly store: MuseStore, private readonly photos?: MusePhotos) {}
+  private readonly working: WorkingDraftService | undefined;
+  constructor(private readonly store: MuseStore, private readonly photos?: MusePhotos, mode: "working" | "legacy" = "working") {
+    if (mode === "working") this.working = new WorkingDraftService(store, photos);
+  }
 
   private async queue(tx: MuseTransaction, proposal: Proposal) {
     proposal.createdAt = new Date().toISOString();
@@ -90,6 +94,7 @@ export class MuseService {
     return this.photos;
   }
   async preparePhoto(input: unknown) {
+    if (this.working) return this.working.preparePhoto(input);
     const args = photoSchema.parse(input);
     requireFieldEvidence(["photo", "photo_identity", "photo_rights"], args.evidence);
     await this.store.transaction(async tx => {
@@ -103,6 +108,7 @@ export class MuseService {
       next: "Upload the exact file bytes to this scoped URL, then call submit_artist_photo with the same manifest. Do not print the upload URL in chat. No profile photo has changed." };
   }
   async submitPhoto(input: unknown): Promise<MutationResult> {
+    if (this.working) return this.working.submitPhoto(input);
     const args = photoSchema.parse(input);
     requireFieldEvidence(["photo", "photo_identity", "photo_rights"], args.evidence);
     const fingerprint = revision({ operation: "photo", args });
@@ -141,7 +147,8 @@ export class MuseService {
       throw error;
     }
   }
-  async photoPreview(id: string) {
+  async photoPreview(id: string, expectedRevision?: string) {
+    if (this.working) return this.working.photoPreview(id, expectedRevision);
     const proposal = await this.store.transaction(tx => tx.proposal(id));
     if (!proposal || proposal.action !== "photo" || proposal.status !== "requested") throw new Error("Pending photo request not found.");
     return (await this.photoStore().inspect(photoSpecSchema.parse(proposal.patch.photo))).output;
@@ -174,31 +181,39 @@ export class MuseService {
   }
 
   async search(kind: ReadableKind, query = "", limit = 20) {
+    if (this.working && (kind === "artists" || kind === "biographies")) {
+      const rows = await this.store.search(kind, query, limit);
+      return Promise.all(rows.map(row => this.working!.get(kind, row.id)));
+    }
     return (await this.store.search(kind, query, limit)).map(record => ({ record, revision: revision(record) }));
   }
   async get(kind: ReadableKind, id: string) {
+    if (this.working) return this.working.get(kind, id);
     return this.store.transaction(async tx => {
       const record = await tx.get(kind, id);
       if (!record) throw new Error("Record not found.");
       const artistId = kind === "artists" ? record.id : String(record.owner_artist_id ?? "");
       const pending = artistId ? currentProposals(await tx.pendingForProfile(artistId)).find(p => p.kind === kind && p.recordId === id && p.action === "edit") : undefined;
       const current = pending && revision(pending.before) === revision(record);
-      return { record, revision: revision(record), ...(pending ? { pendingEdit: { id: pending.id, revision: revision(pending), stale: !current, applied: false }, proposedRecord: current ? { ...record, ...pending.patch } : null } : {}) };
+      return { record, revision: revision(record), savedRecord: record, savedRevision: revision(record), ...(pending ? { pendingEdit: { id: pending.id, revision: revision(pending), stale: !current, applied: false }, proposedRecord: current ? { ...record, ...pending.patch } : null } : {}) };
     });
   }
   async proposals() { return currentProposals(await this.store.proposals()); }
   async approvalPackages() {
+    if (this.working) return this.working.approvalPackages();
     const proposals = await this.proposals();
     const ids = [...new Set(proposals.map(proposalArtistId))].slice(0, 50);
     return ids.map(artistId => { const changes = proposals.filter(p => proposalArtistId(p) === artistId); return { artistId, currentProposal: { revision: revision(changes), changes }, applied: false }; });
   }
   async reviewWorkspace() {
+    if (this.working) return this.working.workspace();
     const [proposals, drafts] = await Promise.all([this.proposals(), this.store.recentDraftArtists()]);
     const ids = [...new Set([...drafts.map(row => row.id), ...proposals.map(proposalArtistId)])];
     const context = await this.store.reviewContext(ids, false);
     return { proposals: proposals.map(proposal => ({ proposal, revision: revision(proposal) })), profiles: reviewProfiles(context.artists, drafts, proposals) };
   }
   async reviewPreview(artistId: string, proposalId: string | undefined, locale: "en" | "es") {
+    if (this.working) return this.working.preview(artistId, locale);
     const proposals = proposalId ? await this.proposals() : [];
     const proposal = proposalId ? proposals.find(p => p.id === proposalId) : undefined;
     if (proposalId && (!proposal || proposalArtistId(proposal) !== artistId)) throw new Error("The request is no longer available for this profile. Refresh the list.");
@@ -212,6 +227,7 @@ export class MuseService {
   }
 
   async create(input: unknown): Promise<MutationResult> {
+    if (this.working) return this.working.create(input);
     const args = createSchema.parse(input);
     const fingerprint = revision({ operation: "create", args });
     return this.store.transaction(async tx => {
@@ -251,6 +267,7 @@ export class MuseService {
   }
 
   async edit(input: unknown): Promise<MutationResult> {
+    if (this.working) return this.working.edit(input);
     const args = editSchema.parse(input);
     const patch = parsePatch(args.kind, args.patch);
     requireFieldEvidence(Object.keys(patch), args.evidence);
@@ -258,8 +275,19 @@ export class MuseService {
   }
   async request(input: unknown): Promise<MutationResult> {
     const args = requestSchema.parse(input);
+    if (this.working && args.action === "publish") return this.working.requestPublication(input);
+    const fingerprint = revision({ operation: "request", args });
+    if (this.working && args.action === "delete") {
+      const replay = await this.store.transaction(tx => tx.replay(args.idempotencyKey, fingerprint));
+      if (replay) return replay;
+      const read = await this.working.get(args.kind, args.id);
+      if (args.expectedRevision !== read.revision && args.expectedRevision !== read.savedRevision) throw new Error("Deletion revision conflict. Re-read the record.");
+      if (!read.savedRevision) throw new Error("An unsaved working biography is not a catalog record to delete.");
+      args.expectedRevision = read.savedRevision;
+      args.id = read.record.id;
+    }
     requireFieldEvidence([args.action], args.evidence);
-    return this.change({ ...args, patch: {} }, revision({ operation: "request", args }));
+    return this.change({ ...args, patch: {} }, fingerprint);
   }
   private async change(args: {
     kind: WritableKind; id: string; expectedRevision: string; action: Proposal["action"];
@@ -289,12 +317,18 @@ export class MuseService {
     });
   }
 
+  async reviewWorkingDraft(input: unknown, ownerId: string) {
+    if (!this.working) throw new Error("Working draft review is unavailable.");
+    return this.working.review(input, ownerId);
+  }
+
   // Deliberately absent from the MCP tool surface. The owner-only admin route
   // authenticates independently; a tool argument cannot select this identity.
   async review(id: string, expectedProposalRevision: string, resolution: "approve" | "reject", ownerId: string, expandedScope: boolean) {
     let mediaAttempted = false;
     return this.store.transaction(async tx => {
       const proposal = await tx.proposal(id);
+      if (this.working && proposal && !["delete", "duplicate_flag"].includes(proposal.action)) throw new Error("Review the profile working draft instead of an individual request.");
       if (!proposal || proposal.status !== "requested") throw new Error("This request is no longer pending. Reload the review queue.");
       if (!currentProposals(await tx.pendingForProfile(proposalArtistId(proposal))).some(p => p.id === id)) throw new Error("This older request is in history. Review the current proposal instead.");
       if (revision(proposal) !== expectedProposalRevision) throw new Error("The reviewed proposal changed. Reload before deciding.");

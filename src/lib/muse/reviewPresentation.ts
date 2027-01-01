@@ -8,7 +8,7 @@ import type { ReviewHistoryEntry } from "./proposalLifecycle";
 
 export type ReviewProfile = { id: string; name: string; status: string; requestIds: string[]; recentDraft: boolean };
 export type ReviewPreview = {
-  artist: ArtistProfileData; proposalId: string | null; stale: boolean; photoProposalId: string | null;
+  artist: ArtistProfileData; proposalId: string | null; stale: boolean; photoProposalId: string | null; photoRevision?: string;
   biography: { document: ResolvedEditorialDocument | null; legacy: string | null; status: string; locale: "en" | "es" };
   history?: ReviewHistoryEntry[];
 };

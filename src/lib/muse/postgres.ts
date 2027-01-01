@@ -92,6 +92,39 @@ export class PostgresMuseStore implements MuseStore {
 
 class PostgresTransaction implements MuseTransaction {
   constructor(private readonly db: PoolClient) {}
+  async findBiography(ownerId: string, locale: string) {
+    const { rows } = await this.db.query<{ row: Row }>("SELECT to_jsonb(d) AS row FROM public.editorial_documents d WHERE owner_artist_id=$1 AND locale=$2 AND document_type='artist_biography' LIMIT 2 FOR UPDATE", [ownerId, locale]);
+    if (rows.length > 1) throw new Error("Duplicate biography identities require editorial review.");
+    return rowOf(rows);
+  }
+  async workingForProfile(artistId: string) {
+    const { rows } = await this.db.query<{ proposal: Proposal }>(`SELECT ${proposalValue} AS proposal FROM public.editorial_decisions
+      WHERE decision_type='muse.record_change' AND metadata->'muse_proposal'->>'action'='working_draft'
+      AND metadata->'muse_proposal'->>'recordId'=$1 ORDER BY requested_at DESC,id DESC LIMIT 2 FOR UPDATE`, [artistId]);
+    if (rows.length > 1) throw new Error("Multiple working draft identities require editorial review.");
+    return rows[0]?.proposal ?? null;
+  }
+  async workingForRecord(kind: WritableKind, id: string) {
+    const { rows } = await this.db.query<{ proposal: Proposal }>(`SELECT ${proposalValue} AS proposal FROM public.editorial_decisions
+      WHERE decision_type='muse.record_change' AND metadata->'muse_proposal'->>'action'='working_draft'
+      AND ((status='requested' AND EXISTS (SELECT 1 FROM jsonb_array_elements(metadata->'muse_proposal'->'patch'->'changes') c WHERE c->>'kind'=$1 AND c->>'recordId'=$2))
+        OR ($1='biographies' AND (metadata->'muse_proposal'->'patch'->'resolvedIds') ? $2))
+      LIMIT 2 FOR UPDATE`, [kind, id]);
+    if (rows.length > 1) throw new Error("Ambiguous working record identity.");
+    return rows[0]?.proposal ?? null;
+  }
+  async saveWorkingDraft(proposal: Proposal) {
+    if (proposal.action !== "working_draft" || proposal.status !== "requested") throw new Error("Invalid working draft save.");
+    const result = await this.db.query(`INSERT INTO public.editorial_decisions(id,decision_type,status,reason,requires_independent_approval,previous_canonical_state,resulting_canonical_state,metadata)
+      VALUES($1,'muse.record_change','requested',$2,true,$3::jsonb,$4::jsonb,$5::jsonb)
+      ON CONFLICT(id) DO UPDATE SET status='requested',reason=EXCLUDED.reason,previous_canonical_state=EXCLUDED.previous_canonical_state,
+      resulting_canonical_state=EXCLUDED.resulting_canonical_state,metadata=EXCLUDED.metadata,approved_by=NULL,decided_by=NULL,decided_at=NULL
+      WHERE editorial_decisions.decision_type='muse.record_change'
+      AND editorial_decisions.metadata->'muse_proposal'->>'action'='working_draft'
+      AND editorial_decisions.metadata->'muse_proposal'->>'recordId'=$6`,
+    [proposal.id, proposal.reason, JSON.stringify(proposal.before), JSON.stringify(proposal.patch), JSON.stringify({ integration: "muse", muse_proposal: proposal }), proposal.recordId]);
+    if (result.rowCount !== 1) throw new Error("Working draft identity conflict. No catalog changes applied.");
+  }
   async get(kind: ReadableKind, id: string) {
     const { table } = tables[kind];
     if (kind === "biographies") {
@@ -248,10 +281,10 @@ class PostgresTransaction implements MuseTransaction {
     if (rows[0].metadata.fingerprint !== fingerprint) throw new Error("Idempotency key already belongs to a different request.");
     return rows[0].metadata.result;
   }
-  async audit(key: string, fingerprint: string, result: MutationResult, before: Row | null, reason: string, evidence: Proposal["evidence"], ownerId?: string) {
+  async audit(key: string, fingerprint: string, result: MutationResult, before: Row | null, reason: string, evidence: Proposal["evidence"], ownerId?: string, workingSnapshot?: Proposal) {
     await this.db.query(`INSERT INTO public.editorial_audit_events(event_type,actor_type,decision_id,row_id,before_state,after_state,reason,metadata,actor_user_id)
       VALUES($1,$8,$2,$3,$4::jsonb,$5::jsonb,$6,$7::jsonb,$9)`,
     [`muse.${result.outcome}`, result.proposal?.id ?? null, result.record?.id ?? before?.id ?? null, JSON.stringify(before), JSON.stringify(result.record ?? result.proposal?.patch ?? null), reason,
-      JSON.stringify(json({ integration: "muse", muse_key: key, fingerprint, result, evidence })), ownerId ? "human_editor" : "service_process", ownerId ?? null]);
+      JSON.stringify(json({ integration: "muse", muse_key: key, fingerprint, result, evidence, working_snapshot: workingSnapshot })), ownerId ? "human_editor" : "service_process", ownerId ?? null]);
   }
 }
