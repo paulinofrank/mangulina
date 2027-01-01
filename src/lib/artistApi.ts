@@ -319,10 +319,7 @@ export async function getArtistDiscographySummaries(
 ): Promise<DiscographyReleaseSummary[]> {
   const supabase = getSupabaseClient();
 
-  const { data, error } = await supabase
-    .from("releases")
-    .select(
-      `
+  const releaseColumns = `
         id,
         slug,
         title,
@@ -339,9 +336,18 @@ export async function getArtistDiscographySummaries(
         created_at,
         has_cover_image,
         tracks(count)
-      `,
-    )
-    .eq("release_artist_id", artistId);
+      `;
+  // The legacy owner is only the first-billed artist. Explicit co-primary
+  // billing belongs in the same discography without changing release ownership.
+  // Both paths use the same client, retaining the existing visibility policies.
+  const [owned, coPrimary] = await Promise.all([
+    supabase.from("releases").select(releaseColumns).eq("release_artist_id", artistId),
+    supabase.from("release_artists")
+      .select(`release:releases(${releaseColumns})`)
+      .eq("artist_id", artistId)
+      .eq("role", "primary"),
+  ]);
+  const error = owned.error ?? coPrimary.error;
 
   if (error) {
     console.error("getArtistDiscographySummaries error:", {
@@ -354,7 +360,12 @@ export async function getArtistDiscographySummaries(
     return [];
   }
 
-  const rows = (data ?? []) as unknown as ReleaseSummaryRow[];
+  const ownedRows = (owned.data ?? []) as unknown as ReleaseSummaryRow[];
+  const billedRows = (coPrimary.data ?? []) as unknown as { release: ReleaseSummaryRow | null }[];
+  const rows = [...new Map([
+    ...ownedRows,
+    ...billedRows.flatMap(({ release }) => release ? [release] : []),
+  ].map((row) => [row.id, row])).values()];
   const releaseGroupIds = [...new Set(rows.map((row) => row.release_group_id).filter(Boolean))];
   const releaseGroupsById = new Map<string, ReleaseGroupSummaryRow>();
 
