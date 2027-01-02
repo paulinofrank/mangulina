@@ -2,6 +2,8 @@
 
 **Mangulina Dominican Music Database — Editorial Standards and Decision-Making**
 
+> **Examples are illustrative, not verified catalog facts.** Names, credits, members and dates used in examples in this document may be wrong. Never copy them into the catalog or cite them as evidence.
+
 This document explains the editorial philosophy and decision-making framework for Mangulina. It guides how we curate music, artists, and relationships in the database.
 
 **Related Documents:**
@@ -199,10 +201,11 @@ follow [ARTIST_PROFILE_WORKFLOW.md](ARTIST_PROFILE_WORKFLOW.md) for this procedu
 **Current taxonomy:** See the `genres` table in the database and [ROLE_DICTIONARY.md](ROLE_DICTIONARY.md).
 
 **When a song doesn't fit existing genres:**
-1. Choose the closest existing genre
-2. Document the reasoning in notes
-3. If truly novel, propose new genre with evidence to editorial team
-4. Do not create new genres unilaterally (see ADR-003)
+1. Keep the existing value; do not choose the closest genre
+2. Report it and ask the editor, with the evidence
+3. Do not create new genres unilaterally (see ADR-003)
+
+For a new Recording that fits no genre, hold only that Recording and continue with the rest. Producers and DJs may have no primary genre; this does not authorize removing an evidenced existing value. «Urbano» is never an artist's primary genre.
 
 **Primary vs. secondary genres:**
 - **Primary:** Most dominant characteristic
@@ -309,9 +312,8 @@ follow [ARTIST_PROFILE_WORKFLOW.md](ARTIST_PROFILE_WORKFLOW.md) for this procedu
 - **Documentation:** Document venue, date, context
 
 ### Karaoke Version
-- Instrumental version for singing along
-- **Decision:** Create if significant; otherwise link in notes
-- **Documentation:** Note as "karaoke version" or "backing track"
+- Backing tracks and imitation covers made for singing along
+- **Decision:** Never catalog them, including officially released karaoke albums (DATA_GOVERNANCE.md, "Handling Karaoke Versions")
 
 ### Instrumental Version
 - Music without vocals

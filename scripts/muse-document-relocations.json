@@ -1,0 +1,16 @@
+{
+  "docs/PHASE-1.5-REPORT.md": "docs/reports/phases/PHASE-1.5-REPORT.md",
+  "docs/PHASE-2-FINAL-REPORT.md": "docs/reports/phases/PHASE-2-FINAL-REPORT.md",
+  "docs/ARCHITECTURE_AUDIT_INDEX.md": "docs/reports/architecture/ARCHITECTURE_AUDIT_INDEX.md",
+  "docs/DATABASE_AUDIT.md": "docs/reports/database/DATABASE_AUDIT.md",
+  "docs/PHASE_2_ARCHITECTURE_REVIEW.md": "docs/reports/architecture/PHASE_2_ARCHITECTURE_REVIEW.md",
+  "docs/PHASE_2_SUMMARY.md": "docs/reports/architecture/PHASE_2_SUMMARY.md",
+  "docs/VERIFICATION_REPORT.md": "docs/reports/verification/VERIFICATION_REPORT.md",
+  "docs/I18N_FORENSIC_AUDIT.md": "docs/reports/i18n/I18N_FORENSIC_AUDIT.md",
+  "docs/I18N_PERMANENT_REPAIR_REPORT.md": "docs/reports/i18n/I18N_PERMANENT_REPAIR_REPORT.md",
+  "docs/reports/architecture/DATABASE_AUDIT.md": "docs/reports/database/DATABASE_AUDIT.md",
+  "docs/reports/architecture/DECISION_MATRIX_FOR_UTILITY_TABLES.md": "docs/reports/database/DECISION_MATRIX_FOR_UTILITY_TABLES.md",
+  "docs/i18n-phase1-report.md": "docs/reports/i18n/i18n-phase1-report.md",
+  "docs/IMPLEMENTATION_SUMMARY.md": "docs/reports/analytics/IMPLEMENTATION_SUMMARY.md",
+  "docs/reports/analytics/i18n-phase1-report.md": "docs/reports/i18n/i18n-phase1-report.md"
+}

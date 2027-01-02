@@ -7,9 +7,13 @@ For discography tasks, [discography.md](discography.md) and [../AGENTS.md](../AG
 
 **Mangulina Valid Roles by Credit Level**
 
-This document is the authoritative reference for all valid role names in the Mangulina database. 
+This document is the reference for release roles (Level 3) and artist occupations (Level 4).
 
-**Rule:** Do not invent new role names. Always check this dictionary first.
+**Recording and Work credits (Levels 1 and 2):** the valid codes and their permitted scopes are in [architecture/CREDIT_ROLE_VOCABULARY.md](architecture/CREDIT_ROLE_VOCABULARY.md). The Level 1 and 2 tables below are kept as descriptions from July 2026. A name that appears below but not in that vocabulary is not valid for a new credit: keep the literal credit text and ask the editor.
+
+> **Examples are illustrative, not verified catalog facts.** Names, credits, members and dates used in examples in this document may be wrong. Never copy them into the catalog or cite them as evidence.
+
+**Rule:** Do not invent new role names.
 
 **Status:** Active  
 **Last Updated:** 2026-08-22  
@@ -28,7 +32,7 @@ Roles are organized by credit level (per ADR-001: Three-Level Credit Architectur
 
 ---
 
-## Level 1: Recording-Level Roles
+## Level 1: Recording-Level Roles (descriptions from July 2026)
 
 **Table:** `recording_credits`  
 **Purpose:** Credits performers and technical professionals on a specific recording
@@ -85,7 +89,7 @@ genre. Use these rather than approximating with `percussion`.
 
 | Role | Definition | Example | Notes |
 |------|-----------|---------|-------|
-| `producer` | Producer of this recording/session | Luny Tunes (producer) | Session-level producer |
+| `producer` | Producer of this recording/session | Luny Tunes (producer) | Session-level producer. Not `executive_producer`, which is Release scope |
 | `engineer` | Recording engineer for this session | Studio engineer | General recording engineer |
 | `recording_engineer` | Recording engineer for this session | Recording engineer | Alternative name for engineer |
 | `mixing_engineer` | Engineer who mixed this recording | Mixing engineer | Mix engineer |
@@ -97,7 +101,7 @@ genre. Use these rather than approximating with `percussion`.
 
 ---
 
-## Level 2: Work-Level Roles
+## Level 2: Work-Level Roles (descriptions from July 2026)
 
 **Current composition relation:** `work_credits`; `credited_work_credits` is legacy portfolio storage. See architecture/CREDIT_ROLE_VOCABULARY.md for canonical role identity and permitted scope.  
 **Purpose:** Credits creators and composers of the underlying musical work (same across all recordings)
@@ -178,42 +182,35 @@ private students warrants neither unless the teaching is a documented part of th
 ---
 ## Decision Rules
 
-### When in Doubt: Use Explicit Roles
+**Current rule.** Codes and scopes come from [architecture/CREDIT_ROLE_VOCABULARY.md](architecture/CREDIT_ROLE_VOCABULARY.md). Use the most specific code there that the source supports. If none fits or the source is unclear, keep the literal credit text and ask the editor.
 
-**DON'T:** Use generic `performer` — this is a legacy role that must be manually reviewed  
-**DON'T:** Use generic `instrumentalist` unless truly no other information available  
-**DO:** Use specific roles: `lead_performer`, `featured_performer`, `guest_performer`, `vocalist`, `guitar`, `drums`, `orchestra`, `choir`, etc.
+| The source says | Code for a new Recording credit |
+|---|---|
+| Main performer | `lead_performer` |
+| Explicitly featured performer | `featured_performer` |
+| Backing vocals | `backing_vocalist` |
+| Plays one or more instruments | `instrumentalist`, with each instrument linked in `recording_credit_instruments` (architecture/MUSIC_ONTOLOGY.md) |
+| Piano | `pianist` is also a permitted code |
+| Conducted the performers | `conductor` |
+| Performed, with no more specific permitted code supported | `performer` |
 
-**IMPORTANT:** The role `performer` exists in legacy data (13 rows as of 2026-07-05) but should NOT be used for new entries. New entries MUST use explicit performer types.
+**Guest is not the same as featured.** If the source says only "guest", or the billing is unclear, keep the literal text. Use `performer` only when the source shows that the person performed and no more specific code is supported; otherwise report it and ask the editor. Never infer a featured Release billing, or a place in someone's discography, from a guest or session credit.
 
-### Performer Type Decisions
+Instruments, choirs and orchestras are not role codes. Existing credits are not rewritten because of this table.
 
-**Q: Is this the main performer on this recording?**
-- Yes → `lead_performer`
-- No (but prominent) → `featured_performer`
-- No (guest appearance) → `guest_performer`
-
-**Q: Is this a specific instrument?**
-- Yes → Use specific role (`guitar`, `drums`, `piano`, etc.)
-- No → Use `instrumentalist`
-
-**Q: Is this a vocal ensemble?**
-- Yes → Use `choir` (not `vocalist`)
-
-**Q: Is this a full orchestra?**
-- Yes → Use `orchestra` (not `instrumentalist`)
+**Credit and occupation are different fields.** `instrumentalist` is a credit on one Recording. An artist whose main occupation is playing instruments has `primary_role = musician` on the profile, with the instruments in the instruments field.
 
 ### Recording-Level vs. Work-Level: The Test
 
 **Recording-Level Questions:**
 - "Did this person perform on or engineer THIS SPECIFIC recording?"
 - "Would I need to list different people for each recording of this work?"
-- If YES → Recording-level role (use Level 1 roles)
+- If YES → Recording scope (codes in the credit vocabulary)
 
 **Work-Level Questions:**
 - "Did this person create/compose the underlying work?"
 - "Would this credit be the same across ALL recordings of this work?"
-- If YES → Work-level role (use Level 2 roles)
+- If YES → Work scope (codes in the credit vocabulary)
 
 ### Examples
 
@@ -231,7 +228,7 @@ private students warrants neither unless the teaching is a documented part of th
 
 ### Adding New Roles
 
-To add a new role to this dictionary:
+Credit roles are added to the vocabulary document, and only with the editor's approval. To add a release role or an occupation to this dictionary:
 
 1. **Determine the level** (Recording, Work, or Release)
 2. **Check for duplicates** — Search this document first
@@ -262,7 +259,9 @@ To remove a role:
 
 ---
 
-## Current Usage
+## Usage Notes from July 2026 (historical)
+
+These counts are dated records, not a current count. They disagree with the version history below: this section says 13 `performer` rows were not migrated, and the version history says 13 were migrated to `lead_performer`. Both statements are kept until migration receipts settle it. Do not change data to make them agree.
 
 ### Recording-Level Roles Currently Used
 
@@ -282,6 +281,37 @@ From Phase 3B:
 - `compilation` — Ready for use
 - `various_artists` — Ready for use
 - `presenter` — Ready for use
+
+### Decision rules from July 2026 (historical, do not apply)
+
+Replaced by "Decision Rules" above. Kept because they explain older credits; several names here were never canonical codes.
+
+**When in doubt (July 2026)**
+
+**DON'T:** Use generic `performer` — this is a legacy role that must be manually reviewed
+
+**DON'T:** Use generic `instrumentalist` unless truly no other information available
+
+**DO:** Use specific roles: `lead_performer`, `featured_performer`, `guest_performer`, `vocalist`, `guitar`, `drums`, `orchestra`, `choir`, etc.
+
+**IMPORTANT:** The role `performer` exists in legacy data (13 rows as of 2026-07-05) but should NOT be used for new entries. New entries MUST use explicit performer types.
+
+**Performer type (July 2026)**
+
+**Q: Is this the main performer on this recording?**
+- Yes → `lead_performer`
+- No (but prominent) → `featured_performer`
+- No (guest appearance) → `guest_performer`
+
+**Q: Is this a specific instrument?**
+- Yes → Use specific role (`guitar`, `drums`, `piano`, etc.)
+- No → Use `instrumentalist`
+
+**Q: Is this a vocal ensemble?**
+- Yes → Use `choir` (not `vocalist`)
+
+**Q: Is this a full orchestra?**
+- Yes → Use `orchestra` (not `instrumentalist`)
 
 ### Legacy Data Notes
 
@@ -319,10 +349,10 @@ See also:
 
 ## Governance
 
-**This dictionary is authoritative.**
+**This dictionary is authoritative for release roles and occupations.** Credit roles follow architecture/CREDIT_ROLE_VOCABULARY.md.
 
-- ✅ All roles must be listed here
-- ✅ No role can be used without an entry in this dictionary
+- ✅ Every release role and occupation must be listed here
+- ✅ No role can be used without an entry here or in the credit vocabulary
 - ✅ Code changes that introduce new roles require updates to this dictionary
 - ✅ Migration files must validate roles against this dictionary
 - ✅ Disputes about roles are resolved by updating this dictionary

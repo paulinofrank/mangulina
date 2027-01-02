@@ -8,7 +8,7 @@ Identificar artista, UUID existente o identidad nueva propuesta, nombres alterna
 
 Preparar un manifiesto por campo con valor anterior, valor propuesto, evidencia y limitación. Una instrucción de corregir campos concretos autoriza el trabajo dentro de ese alcance; no amplía permisos a otros artistas, seguridad ni publicación. No repetir una aprobación que ya cubre exactamente el cambio.
 
-Cuando el editor solicita crear o completar el perfil de un artista, mantener la ficha en artists.status = draft y publicar sus biografías terminadas y validadas en español e inglés con editorial_documents.status = published, sin pedir una segunda aprobación del manifiesto. Aclaración del editor del 16 de octubre de 2026: el borrador corresponde al artista; las biografías deben quedar listas para cuando se publique su ficha. Preparar el manifiesto como registro de evidencia y ejecutar el trabajo solicitado; no convertirlo en una pausa de aprobación. Mantener la investigación, las comprobaciones de identidad y la verificación posterior. Esta excepción no autoriza publicar la ficha del artista, publicar biografías de un artista ya público sin autorización, cambios destructivos o compartidos, importaciones discográficas, cambios de otros artistas ni seguridad.
+Cuando el editor solicita crear o completar el perfil de un artista, mantener la ficha en artists.status = draft y publicar sus biografías terminadas y validadas en español e inglés con editorial_documents.status = published, sin pedir una segunda aprobación del manifiesto. Aclaración del editor del 16 de octubre de 2026: el borrador corresponde al artista; las biografías deben quedar listas para cuando se publique su ficha. Preparar el manifiesto como registro de evidencia y ejecutar el trabajo solicitado; no convertirlo en una pausa de aprobación. Mantener la investigación, las comprobaciones de identidad y la verificación posterior. Esta excepción no autoriza publicar la ficha del artista, publicar biografías de un artista ya público sin autorización, cambios destructivos o compartidos, importaciones discográficas, cambios de otros artistas ni seguridad. Con el conector de Muse esta excepción no se aplica: toda publicación de biografías espera la aprobación del propietario en Muse Review (MUSE_MCP.md).
 
 ## 2. Investigar todos los campos de la ficha
 
@@ -81,7 +81,7 @@ Contrato vigente en src/lib/artistSocialLinks.ts:
 | --- | --- | --- |
 | facebook | Username sin dominio, @, barra final ni subpágina; alternativamente ID numérico | ladoncella.delacordeon |
 | instagram | Username sin dominio ni @ | ladoncelladelacordeon |
-| youtube | @handle; sin handle, channel/UC..., c/Name o user/Name | @LADONCELLATIPICA |
+| youtube | Handle sin @; sin handle, channel/UC..., c/Name o user/Name | LADONCELLATIPICA |
 | spotify | ID de artista de 22 caracteres; no URL de artista, álbum, pista ni playlist | Extraer de open.spotify.com/artist/ID |
 | website | URL completa con esquema | https://sitio-del-artista.example |
 
@@ -101,7 +101,7 @@ Aplicar la regla de higiene ya establecida en EDITORIAL_BIOGRAPHY_FORMAT.md: `ge
 
 ## 4. Guardar con límites y comprobar persistencia
 
-Preferir el API o editor administrativo y enviar solo los campos modificados. Mantener artistas nuevos en draft. Las biografías se guardan por el editor o endpoint de documentos, no en el payload de artistas. Tras completar y validar cada idioma, usar Publish para dejar ambos documentos en published; Save draft sirve para trabajo incompleto y no es el estado final de una biografía terminada. Respetar revisión y referencias. No publicar la ficha del artista para previsualizarla. Las columnas birth_day y birth_month son generadas y no se escriben.
+Preferir el API o editor administrativo y enviar solo los campos modificados. Mantener artistas nuevos en draft. Las biografías se guardan por el editor o endpoint de documentos, no en el payload de artistas. Tras completar y validar cada idioma, usar Publish para dejar ambos documentos en published (con Muse, solicitar la aprobación del propietario); Save draft sirve para trabajo incompleto y no es el estado final de una biografía terminada. Respetar revisión y referencias. No publicar la ficha del artista para previsualizarla. Las columnas birth_day y birth_month son generadas y no se escriben.
 
 Al trabajar en varias fichas consecutivas en el administrador, recargar `/admin/artists` antes de seleccionar cada artista y abrir `Edit Biography` desde esa selección nueva. El encabezado de la ficha puede cambiar antes de que termine de cargar el documento del artista anterior. Antes de pulsar `Publish`, comprobar juntos el nombre de la ficha, el comienzo real del texto en el editor y la revisión esperada; si alguno no corresponde, detenerse y recargar, sin publicar. Tras guardar, confirmar que la revisión aumenta y que la página pública de **ese mismo artista** muestra el contenido correcto en ambos idiomas. No encadenar publicaciones de artistas distintos en un editor que conserva un documento previo. Si se atribuye contenido a la ficha equivocada, detener el lote, restaurar documento y espejo desde las versiones verificadas, refrescar las páginas afectadas y comparar todas las fichas tocadas antes de seguir.
 

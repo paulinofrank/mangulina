@@ -235,6 +235,8 @@ Building on ADR-001 (three-level credit system), this decision formalizes where 
 
 ### Decision
 
+> **Note, 2027-01-01:** the text below is the original decision. Work-level credits are now stored in `work_credits`; `credited_work_credits` is legacy portfolio data. An arranger is Work or Recording scope, by evidence. Roles in force: [architecture/CREDIT_ROLE_VOCABULARY.md](architecture/CREDIT_ROLE_VOCABULARY.md).
+
 - **Work-Level Credits:** `credited_work_credits` table
   - Composer, lyricist, arranger, orchestrator
   - These credits belong to the composition, not the recording

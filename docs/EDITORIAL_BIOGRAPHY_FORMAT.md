@@ -49,6 +49,8 @@ A unique index enforces one document per `(document_type, owner_artist_id, local
 
 For an authorized artist-profile creation or completion, keep the artist record in `draft`, but publish both completed, validated biography documents (`en` and `es`). Use `draft` documents while writing or resolving validation issues; it is not the final state for a finished biography attached to a draft artist. This is covered by the profile-workflow exception in discography.md, Gate B, without another approval step. It does not authorize publishing the artist profile or changing biographies of an already public artist without authorization.
 
+**Muse gate.** Through Muse's connector, every biography publication waits for the owner in Muse Review ([MUSE_MCP.md](MUSE_MCP.md)), even for a draft artist. The exception above does not apply there.
+
 The public artist route first requires a published artist through `getArtistProfile` in `src/lib/artistApi.ts`. It then loads only published biography documents through `src/lib/editorial/publicData.ts`. A published biography therefore does not release a draft artist profile, and leaving a completed biography in draft would prevent it appearing when the artist is later published. Verify the artist remains draft and both biography documents are published after saving. This describes profile-page visibility, not a security guarantee for every data-access channel.
 
 ---

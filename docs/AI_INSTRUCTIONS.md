@@ -18,6 +18,8 @@ For discography tasks, [discography.md](discography.md) and [../AGENTS.md](../AG
 
 ## Before You Start
 
+> **Examples are illustrative, not verified catalog facts.** Names, credits, members and dates used in examples in this document may be wrong. Never copy them into the catalog or cite them as evidence.
+
 For artist profile creation or correction, follow [ARTIST_PROFILE_WORKFLOW.md](ARTIST_PROFILE_WORKFLOW.md). Research every profile field, store social handles and Spotify artist IDs, select values supported by the current form, and verify the saved profile visually. Unknown birth information must be reported as unresolved, never invented.
 
 Artist field hygiene is mandatory: `genres` contains only additional documented genres and must never repeat `primary_genre`; leave it empty when no additional genres are verified. Likewise, `occupations` must not repeat `primary_role`. This existing rule is defined in [EDITORIAL_BIOGRAPHY_FORMAT.md](EDITORIAL_BIOGRAPHY_FORMAT.md), Field Hygiene, and must be checked against persisted values before delivery.
@@ -37,13 +39,13 @@ canonical name in `artistReference` nodes. If a stored name is wrong, correct
 the artist record within the approved scope instead of silently changing the
 name in a biography.
 
-An editor's request to create or complete a named artist profile authorizes saving that artist with artists.status = draft and publishing its completed, validated English and Spanish biography documents with editorial_documents.status = published, without a second manifest-approval step (discography.md, Gate B exception, clarified 2026-10-16). Preserve the sourced manifest and all identity and verification checks. Verify the artist remains draft and both documents are published. This makes the biographies ready for the artist's eventual release; it does not publish the draft artist profile. Publishing the artist profile, publishing biographies for an already public artist without authorization, destructive/shared changes, discography imports, expanded artist scope and security changes are outside this exception.
+An editor's request to create or complete a named artist profile authorizes saving that artist with artists.status = draft and publishing its completed, validated English and Spanish biography documents with editorial_documents.status = published, without a second manifest-approval step (discography.md, Gate B exception, clarified 2026-10-16). Preserve the sourced manifest and all identity and verification checks. Verify the artist remains draft and both documents are published. This makes the biographies ready for the artist's eventual release; it does not publish the draft artist profile. Work done through Muse's connector is different: every biography publication waits for the owner in Muse Review ([MUSE_MCP.md](MUSE_MCP.md)). Publishing the artist profile, publishing biographies for an already public artist without authorization, destructive/shared changes, discography imports, expanded artist scope and security changes are outside this exception.
 
-Read these documents **in order** before making any code or database changes:
+After [../AGENTS.md](../AGENTS.md), the shared entry point, read these documents **in order** before making any code or database changes:
 
 1. **[DATA_GOVERNANCE.md](DATA_GOVERNANCE.md)** — The canonical data model and editorial rules
    - Read Sections 1–8 to understand the conceptual model
-   - Review Section 10 (Editorial Rules) before proposing database changes
+   - Review Section 12 (Editorial Rules) before proposing database changes
    - Refer back to Section 5 (Performer vs. Creative Contributor) when modeling credits
 
 2. **[EDITORIAL_GUIDELINES.md](EDITORIAL_GUIDELINES.md)** — Editorial philosophy and decision-making
@@ -251,16 +253,25 @@ RIGHT:
 4. Document the relationship in DATA_GOVERNANCE.md
 ```
 
-### Rule 9: Works Portfolio Tab is Exclusively for External/International Works
+### Rule 9: The Works Portfolio Tab Shows Work for Other Artists
 ```
 WRONG:
-Listing a song written by Juan Luis Guerra for himself (or another Dominican artist in the DB) in the Works Portfolio tab.
+Listing a song in the Works Portfolio tab of the artist who performs it.
+Choosing where a composer credit is stored by the performer's nationality.
+Deleting or moving a valid credit to change what the tab shows.
 
 RIGHT:
-1. The "Works Portfolio" tab is STRICTLY reserved for songs made for international/external artists who are NOT in the Mangulina database (e.g., Celia Cruz, Marc Anthony).
-2. For local Dominican-to-Dominican collaborations (e.g., Palmer Hernández composing for Alex Bueno), the composer credit is stored directly on the Recording via `recording_credits`. 
-3. This means that for local songs, Composer, Lyricist, Arranger, and Producer all live together on the `recording_credits` table (Layer 2) attached to the performer's discography.
-(See DATA_GOVERNANCE.md Section 5.5)
+1. The tab shows eligible songs written, composed, arranged or produced for OTHER artists,
+   Dominican or international. International work must be original (Rule 12).
+2. Songs the artist performs appear in that artist's Discography tab.
+3. New composer, songwriter and lyricist credits go in work_credits through the governed
+   editorial workflow, whatever the performer's nationality.
+4. Performance, session musicians, engineering and session production (producer) go in
+   recording_credits. An arranger is Work or Recording scope, by evidence.
+5. executive_producer is Release scope. There is no approved place to store it yet:
+   report it, do not force it into recording_credits.
+6. The tab is a display rule. Existing credits stay where they are until reviewed.
+(See DATA_GOVERNANCE.md Section 5.5 and discography.md Section 6)
 ```
 
 ### Rule 10: Dominican Artist Verification & Draft Status Policy
@@ -282,9 +293,11 @@ WRONG:
 Creating a standalone, detached Work record directly for a composer/arranger/lyricist without anchoring it to a recording or release.
 
 RIGHT:
-1. Create the song/track within the actual Performer's Discography (on their Release/Recording).
-2. Credit the composer, lyricist, or arranger through work_credits or recording_credits linked to that recording/work.
-3. The composer/arranger/lyricist's Works Portfolio tab will naturally and accurately project the work from the performer's discography.
+1. Reuse the evidenced Release, Recording and Work already in the performer's discography.
+2. Credit the composer, songwriter or lyricist through governed work_credits, and an arranger
+   at Work or Recording scope, by evidence.
+3. If the song, the performer or the performer's discography is missing, report it. A
+   contributor task does not authorize building it. Never create a placeholder Recording.
 (See DATA_GOVERNANCE.md Section 5.6)
 ```
 
@@ -363,7 +376,7 @@ If you still have questions, **do not guess**. Comment in the code or ask for cl
 Before creating any migration file, complete this checklist:
 
 ### Research Phase
-- [ ] Read DATA_GOVERNANCE.md Sections 3–10 (Entity Definitions through Editorial Rules)
+- [ ] Read DATA_GOVERNANCE.md Sections 3–12 (Entity Definitions through Editorial Rules)
 - [ ] Search existing schema for similar tables/columns
 - [ ] Search git history for previous migrations on this topic
 - [ ] Search codebase for references to the thing you're changing
@@ -380,7 +393,7 @@ Before creating any migration file, complete this checklist:
 - [ ] Follow migration naming convention (YYYYMMDDHHMMSS_description.sql)
 - [ ] Include forward migration (up)
 - [ ] Include rollback migration (down)
-- [ ] Add RLS policies if needed
+- [ ] If the table needs row level security, grants or policies, write a proposal under docs/proposals/ for a human to apply (SUPABASE_SECURITY_POLICY.md). Never put them in the migration
 - [ ] Create indexes on foreign keys
 - [ ] Add constraints (NOT NULL, UNIQUE, CHECK) where appropriate
 
@@ -508,7 +521,7 @@ Use this checklist for every PR, commit, or deployment:
 - [ ] Migration is reversible
 - [ ] Foreign keys are defined
 - [ ] Indexes are created
-- [ ] RLS policies are configured
+- [ ] No pending security dependency. If one exists, the feature is not ready to release until a human has applied and checked it
 - [ ] No breaking changes without migration strategy
 
 ### Documentation
@@ -579,17 +592,17 @@ Questions:
 Proposed schema:
 - artist_collaborations (artist_id, collaborator_id, role, year, description)
 - Indexes on (artist_id, collaborator_id)
-- RLS: public read, service_role manage
+- Security: separate proposal; a human applies it before release (SUPABASE_SECURITY_POLICY.md)
 - Backward compatible: yes
 
-References: DATA_GOVERNANCE.md Section 9 (Data Modeling Rules)
+References: DATA_GOVERNANCE.md Section 11 (Data Modeling Rules)
 ```
 
 ---
 
 ## Resources
 
-**Always refer to these documents in this order:**
+**After [../AGENTS.md](../AGENTS.md), refer to these documents.** The order is for reading; AGENTS.md says which one applies when two disagree:
 
 1. **[DATA_GOVERNANCE.md](DATA_GOVERNANCE.md)** — Conceptual model and editorial rules
 2. **ROLE_DICTIONARY.md** — Valid role names and relationships

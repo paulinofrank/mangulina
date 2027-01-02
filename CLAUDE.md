@@ -9,7 +9,7 @@ Contributor research must retain performer/release context; it does not authoriz
 
 **CLAUDE.MD — Required Reading Before Making Code or Schema Changes**
 
-This file is the starting point for Claude Code and any AI assistant working on Mangulina.
+[AGENTS.md](AGENTS.md) is the shared entry point for every assistant. This file adds notes for Claude Code.
 
 If you are about to:
 - Create a database migration
@@ -18,7 +18,7 @@ If you are about to:
 - Change architectural patterns
 - Modify editorial workflows
 
-**Read this file and the linked documents first.**
+**Read AGENTS.md, this file and the linked documents first.**
 
 ---
 
@@ -28,13 +28,13 @@ If you are about to:
 
 ---
 
-## Read These Documents First
+## Then Read These Documents
 
-In this order. Do not skip.
+After [AGENTS.md](AGENTS.md), in this order. This is a reading order; AGENTS.md says which document applies when two disagree.
 
-### 1. **[docs/AI_INSTRUCTIONS.md](docs/AI_INSTRUCTIONS.md)** ← Start here
+### 1. **[docs/AI_INSTRUCTIONS.md](docs/AI_INSTRUCTIONS.md)**
 Project rules for AI assistants. Non-negotiable.
-- Database rules (8 core rules)
+- Database rules
 - Credits model (three-layer system)
 - Development rules
 - Checklists before submitting
@@ -56,9 +56,10 @@ Valid role names and relationship types.
 How biographies are structured and stored.
 - Bold is for section titles only — never inline bold
 - Biographies live in `editorial_documents`, not `artists.bio_*`
+- Publication scope: draft artist, finished biographies, and the separate Muse gate (AGENTS.md)
 - Linking other artists (`artistReference` + `editorial_entity_references`)
 - Field hygiene: `occupations`/`genres` must not repeat `primary_role`/`primary_genre`
-- Musical genres: Never invent musical genres or subgenres (e.g. do not invent terms like «merengue jocoso»). All genres must come strictly from the `genres` table. If a genre is not in the db, ask the editor.
+- Musical genres: Never invent musical genres or subgenres (e.g. do not invent terms like «merengue jocoso»). All genres must come strictly from the `genres` table. If none fits, keep the existing value and ask the editor.
 
 ### 5. **[docs/BUILD_NOTES.md](docs/BUILD_NOTES.md)** ← If modifying build/architecture
 Build and deployment conventions.
@@ -88,8 +89,8 @@ Existing pages, APIs, queries, and features must continue working.
 
 ✅ **Recording-Driven Work & Credit Creation Rule**  
 - When creating or documenting the catalogue of an arranger, composer, or lyricist, do NOT create standalone/floating Work entities directly without release context.
-- Always create the song/track within the **Performer's Discography** (on their Release/Recording), and attach the composer, lyricist, or arranger through credits (`work_credits` / `recording_credits`).
-- This anchors the song to historical release evidence and automatically populates the creator's Works Portfolio tab.
+- Reuse the evidenced Releases, Recordings, Tracks and Works already in the **Performer's Discography** and attach the contributor there: composer, songwriter and lyricist through governed `work_credits`; session and performance roles through `recording_credits`; arranger at Work or Recording scope, by evidence.
+- If the song, the performer or the performer's discography is missing, report it. A contributor task does not authorize building it, and a placeholder Recording is never an answer.
 
 ✅ **Contributor Ingestion & International Works Rules (Editor Clarification, 2026-10-24)**  
 - **International Works Must Be Original**: For international/foreign performers, creative contributions are ONLY cataloged if the song is an **original work** composed, arranged, or produced specifically for that foreign artist, or premiered by them. Re-recordings or covers of pre-existing Dominican songs by foreign artists (e.g. foreign orchestras covering existing national hits) are **strictly excluded**; taking an existing national song and covering it abroad does not constitute an international work of the author.
