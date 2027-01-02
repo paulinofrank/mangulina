@@ -1,3 +1,9 @@
+import { unstable_cache } from "next/cache";
+
+import {
+  PUBLIC_ARTIST_DIRECTORY_CACHE_TAG,
+  PUBLIC_ARTIST_DIRECTORY_REVALIDATE_SECONDS,
+} from "@/lib/publicCatalogCache";
 import { getSupabaseClient } from "@/lib/supabase";
 import { isValidProvinceName, provinceToSlug } from "@/lib/provinceSlug";
 
@@ -11,7 +17,7 @@ export type PublishedProvince = {
 
 export { isBornAbroadProvince } from "@/lib/provinceSlug";
 
-export async function getPublishedProvinces(): Promise<PublishedProvince[]> {
+async function loadPublishedProvinces(): Promise<PublishedProvince[]> {
   const supabase = getSupabaseClient();
   const counts = new Map<string, number>();
 
@@ -23,10 +29,7 @@ export async function getPublishedProvinces(): Promise<PublishedProvince[]> {
       .not("province", "is", null)
       .range(from, from + PAGE_SIZE - 1);
 
-    if (error) {
-      console.error("Unable to load published provinces:", error);
-      return [];
-    }
+    if (error) throw new Error(`Unable to load published provinces: ${error.message}`);
 
     const page = (data ?? []) as Array<{ province: string | null }>;
     for (const row of page) {
@@ -44,7 +47,28 @@ export async function getPublishedProvinces(): Promise<PublishedProvince[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export async function getPublishedProvinces(): Promise<PublishedProvince[]> {
+  try {
+    return await loadPublishedProvinces();
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// Used by the cached province route. Errors must escape: an empty list would
+// become a cached 404 for a real province. The tag lets an artist edit refresh
+// a province that had no published artists when it was first requested.
+const getCachedPublishedProvinces = unstable_cache(
+  loadPublishedProvinces,
+  ["published-provinces-v1"],
+  {
+    revalidate: PUBLIC_ARTIST_DIRECTORY_REVALIDATE_SECONDS,
+    tags: [PUBLIC_ARTIST_DIRECTORY_CACHE_TAG],
+  },
+);
+
 export async function getPublishedProvinceBySlug(slug: string) {
-  const provinces = await getPublishedProvinces();
+  const provinces = await getCachedPublishedProvinces();
   return provinces.find((province) => province.slug === slug) ?? null;
 }

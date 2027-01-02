@@ -179,11 +179,9 @@ async function loadArtistDirectoryInitialData(
       fixedArtistTypes: options.fixedArtistTypes ?? null,
       page: currentPage,
     });
-    return {
-      artists: [],
-      totalCount: 0,
-      cacheKey: createArtistDirectoryInitialDataKey(options),
-    };
+    // Throw instead of returning an empty list: this runs inside
+    // unstable_cache, so an empty result would be served for the whole TTL.
+    throw new Error("Public artist directory data could not be loaded.");
   }
 
   const loadedArtists = ((response.data ?? []) as unknown) as Artist[];

@@ -9,7 +9,11 @@ This document serves as a persistent memory and checklist for AI agents working 
 ## 2. Editorial Document Format (`editorial_documents`)
 *   **Tiptap JSON Structure:** Biographies must strictly follow the Tiptap/Prosemirror JSON structure (`type: "doc"`, `content: [ { type: "paragraph", content: [...] } ]`).
 *   **Locales:** Both `es` and `en` locales must be created.
-*   **Status:** The `status` field for *both* the `artists` table and the `editorial_documents` table must **ALWAYS** be `'draft'` upon creation or major update. Do not publish automatically.
+*   **Status:** A new artist is **ALWAYS** saved with `artists.status = 'draft'`. Biographies follow the scope of the task:
+    *   The editor asked to create or complete a named draft artist's profile: publish the finished, validated biographies in both languages (`editorial_documents.status = 'published'`). Keep incomplete ones in `'draft'`.
+    *   The artist is already public: do not publish biography changes without authorization.
+    *   Working through Muse's connector: every biography publication waits for the owner in Muse Review (MUSE_MCP.md).
+    *   Full rule: AGENTS.md and EDITORIAL_BIOGRAPHY_FORMAT.md.
 
 ## 3. Typographical & Style Rules
 *   **Guillemets (`«»`):** Titles of works (songs, albums) and bands/entities that do NOT have a row in the catalog must be wrapped in guillemets (`«»`). Do *not* use straight quotes (`""`).
@@ -23,7 +27,7 @@ This document serves as a persistent memory and checklist for AI agents working 
 
 ## 5. Social Media Handles Format
 *   **Never store full URLs** in `artists.instagram`, `artists.facebook`, `artists.twitter`, `artists.tiktok`, etc.
-*   **Store only the username or handle** (e.g., `'marcoscaminero'` instead of `'https://www.instagram.com/marcoscaminero/'`, or numeric ID `'100063553412078'` for Facebook).
+*   **Store only the username or handle** without a leading `@`, YouTube included (e.g., `'marcoscaminero'` instead of `'https://www.instagram.com/marcoscaminero/'`, or numeric ID `'100063553412078'` for Facebook).
 *   The application/frontend builds the destination links dynamically.
 
 ## 6. Contributor Discography & Song Ingestion Rules (Editor Instruction, 2026-10-24)

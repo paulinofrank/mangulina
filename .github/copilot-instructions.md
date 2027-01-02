@@ -79,7 +79,7 @@ The repository has a strong editorial and data-governance layer in `docs/`:
 - `docs/EDITORIAL_GUIDELINES.md`
 - `docs/EDITORIAL_BIOGRAPHY_FORMAT.md`
 
-These files define the canonical model for artists, works, recordings, releases, tracks, credits, and role taxonomy. If work touches the database, schema, or editorial logic, start there and preserve the modeled relationships instead of inventing new ones.
+These files define the canonical model for artists, works, recordings, releases, tracks, credits, and role taxonomy. If work touches the database, schema, or editorial logic, read AGENTS.md first, then these, and preserve the modeled relationships instead of inventing new ones.
 
 ## Key repository conventions
 

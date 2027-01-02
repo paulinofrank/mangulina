@@ -1,0 +1,8 @@
+{
+  "AGENTS.md": {
+    "CURRENT_MEMORY.md": {
+      "path": "external:Mangulina_Knowledge/For_*/CURRENT_MEMORY.md",
+      "reason": "Shared-knowledge file in the Mangulina_Knowledge folder on Google Drive, one per assistant. Not a repository document and not in this bundle. Reference only; it grants no permission. If you cannot reach the folder, say so before continuing."
+    }
+  }
+}

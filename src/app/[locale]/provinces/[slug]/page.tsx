@@ -1,28 +1,28 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import ArtistDirectory from "@/components/artists/ArtistDirectory";
 import { getArtistDirectoryInitialData } from "@/lib/artistDirectoryData";
 import {
   getPublishedProvinceBySlug,
-  getPublishedProvinces,
   isBornAbroadProvince,
 } from "@/lib/provinces";
 import { createPageMetadata } from "@/lib/seo";
 
 type ProvincePageProps = {
   params: Promise<{ slug: string; locale: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// Render dynamically (matches genres/[slug]); the localized root layout reads
-// the request locale, which is incompatible with static prerendering here.
-export const dynamic = "force-dynamic";
+// Same shape as /artists: the HTML no longer depends on searchParams, and
+// ArtistDirectory applies filters and pages in the browser. Artist mutations
+// invalidate this through PUBLIC_ARTIST_DIRECTORY_CACHE_TAG, so the TTL is a
+// fallback. Literal required by Next.js.
+export const revalidate = 86400;
 
-export async function generateStaticParams() {
-  const provinces = await getPublishedProvinces();
-  return provinces.map((province) => ({ slug: province.slug }));
+// Nothing is queried at build time; each province is cached on first visit.
+export function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({ params }: ProvincePageProps): Promise<Metadata> {
@@ -44,11 +44,9 @@ export async function generateMetadata({ params }: ProvincePageProps): Promise<M
   });
 }
 
-export default async function ProvinceArtistsPage({
-  params,
-  searchParams,
-}: ProvincePageProps) {
-  const { slug } = await params;
+export default async function ProvinceArtistsPage({ params }: ProvincePageProps) {
+  const { slug, locale } = await params;
+  setRequestLocale(locale);
   const province = await getPublishedProvinceBySlug(slug);
   if (!province) notFound();
   // Artists born outside the country share this page, but "Nacido en el
@@ -58,7 +56,6 @@ export default async function ProvinceArtistsPage({
   const t = await getTranslations("artistDirectory");
   const fixedArtistTypes = bornAbroad ? ["solo_artist"] : undefined;
   const initialData = await getArtistDirectoryInitialData({
-    searchParams: await searchParams,
     fixedProvince: province.name,
     fixedArtistTypes,
   });

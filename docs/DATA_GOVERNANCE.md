@@ -15,6 +15,8 @@ not proof of missing catalog content. This does not expand searchable entities
 or change publication rules. See [SEARCH_OPTIMIZATION.md](SEARCH_OPTIMIZATION.md)
 for the unapplied migrations, compatibility rules and evidence-preserving rollback.
 
+> **Examples are illustrative, not verified catalog facts.** Names, credits, members and dates used in examples in this document may be wrong. Never copy them into the catalog or cite them as evidence.
+
 **Version:** 1.0  
 **Status:** Official Reference  
 **Last Updated:** 2026-07-03  
@@ -220,7 +222,7 @@ A Recording is NOT the release. It is the musical content.
 - **Acoustic version:** Unplugged or acoustic arrangement
 - **Radio edit:** Shortened for radio play
 - **Remix:** Modified version by producer
-- **Remaster:** Re-engineered for quality
+- **Remaster:** Not a new Recording by itself (see Handling Remasters)
 - **Demo:** Early/preliminary version
 - **Instrumental:** Music without vocals
 
@@ -523,8 +525,8 @@ The **Recordings** have different performers.
 
 **Rule:** When documenting compositions, lyrics, arrangements, or productions for an arranger, composer, or lyricist, their corresponding work must **NEVER** be created directly as a detached standalone Work entity.
 
-- **Anchor in Performer Discography:** Songs must always be created as part of the **Performer's Discography** (attached to the relevant Release and Recording).
-- **Credit via Work/Recording Credits:** The arranger, composer, or lyricist is then linked via `work_credits` or `recording_credits` on that recording/work.
+- **Anchor in Performer Discography:** Reuse the evidenced Release, Recording and Work in the **Performer's Discography**. If the song, the performer or that discography is missing, report it: a contributor task does not authorize building it, and a placeholder Recording is never created to satisfy this rule.
+- **Credit at the right level:** Composer, songwriter and lyricist are linked through governed `work_credits`. An arranger is Work or Recording scope, by evidence. Session production is Recording scope; `executive_producer` is Release scope and is reported until it has an approved place to be stored.
 - **Natural Projection:** This anchors all creative credits to verified historical releases while automatically populating the creator's **Works Portfolio** tab on their profile without duplicate or orphaned entities.
 
 ### 5.7 International Works Policy (Originals Only, No Foreign Covers)
@@ -988,8 +990,7 @@ Artist: Juan Luis Guerra
 ### When to Create a New Work
 
 Create a new Work when:
-- ✅ A new composition is catalogued
-- ✅ A composition with no prior recording appears in scope
+- ✅ A new composition is catalogued with an evidenced Recording or Release (Section 5.6)
 - ✅ A traditional/folk song is formally attributed
 
 Reuse existing Work when:
@@ -997,6 +998,7 @@ Reuse existing Work when:
 - ✅ Standard/traditional song (reuse Work, create new Recording if needed)
 
 Do NOT create when:
+- ❌ No Recording or Release supports it (report it; see Section 5.6)
 - ❌ Uncertain if this is the same composition
 - ❌ Similar-sounding songs (verify they are the same)
 
@@ -1007,7 +1009,6 @@ Create a new Recording when:
 - ✅ Different arrangement (e.g., acoustic vs. full production)
 - ✅ Live vs. studio version
 - ✅ Significantly rearranged (remix counts)
-- ✅ Remaster (technically same recording, but may warrant new entry for clarity)
 
 Reuse same Recording when:
 - ✅ Same performance appearing on multiple releases (use Tracks instead)
@@ -1086,10 +1087,9 @@ Instrumentals are:
 
 ### Handling Karaoke Versions
 
-Karaoke versions are:
-- ❌ Generally NOT catalogued in Mangulina
-- ✅ Exception: Officially released karaoke album (rare)
-- ❌ Skip unofficial/derivative versions
+Karaoke, backing tracks and imitation covers:
+- ❌ Never catalogued, in any task, including officially released karaoke albums (editor, 2026-10-24 for contributor tasks; 2027-01-01 for the whole catalog)
+- Recordings already in the catalog are not deleted because of this rule
 
 ---
 

@@ -15,7 +15,7 @@ This directory contains the authoritative guides for developing, contributing to
 
 **New to the project?** Start with this checklist:
 
-1. Read **[CLAUDE.md](../CLAUDE.md)** ← Entry point for all work
+1. Read **[AGENTS.md](../AGENTS.md)** ← Entry point for all work, and which document applies when two disagree
 2. Read **[AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md)** ← Rules for AI assistants
 3. Read **[DATA_GOVERNANCE.md](DATA_GOVERNANCE.md)** ← Data model and editorial rules
 4. Reference **[BUILD_NOTES.md](BUILD_NOTES.md)** ← Build and deployment conventions
@@ -35,7 +35,8 @@ These documents are **continuously updated** as the project evolves. They repres
   - This is the source of truth for "what is X and why do we model it this way?"
 
 **Rules & Instructions Layer:**
-- **[CLAUDE.md](../CLAUDE.md)** — Entry point for all AI assistants and code contributors
+- **[AGENTS.md](../AGENTS.md)** — Entry point for all AI assistants and contributors
+- **[CLAUDE.md](../CLAUDE.md)** and **[GEMINI.md](../GEMINI.md)** — Tool-specific notes that follow AGENTS.md
   - Links to core documentation, principles, and checklists
 - **[AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md)** — Rules for AI coding assistants
   - Non-negotiable database rules, credits model, development guidelines, decision-review checklist
@@ -132,7 +133,7 @@ Create a new report in **docs/reports/** when:
 
 ### Best Practices
 
-1. **Read CLAUDE.md first** — Entry point for all contributions
+1. **Read AGENTS.md first** — Entry point for all contributions
 2. **Read DATA_GOVERNANCE.md** — Understand the data model constitution
 3. **Review ARCHITECTURAL_DECISIONS.md** — Before proposing new architecture (required by AI_INSTRUCTIONS.md)
 4. **Check ROLE_DICTIONARY.md** — Before inventing new role names
@@ -148,7 +149,6 @@ Create a new report in **docs/reports/** when:
 ```
 docs/
 ├── README.md (you are here)
-├── CLAUDE.md (entry point)
 ├── AI_INSTRUCTIONS.md (rules for AI)
 ├── DATA_GOVERNANCE.md (data model authority)
 ├── BUILD_NOTES.md (build conventions)
@@ -173,7 +173,7 @@ docs/
 
 | Task | Document | Purpose |
 |------|----------|---------|
-| **Starting any task** | [CLAUDE.md](../CLAUDE.md) | Entry point with links to all core docs and checklists |
+| **Starting any task** | [AGENTS.md](../AGENTS.md) | Entry point, scope rules and authority |
 | **Understanding the data model** | [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md) | The "constitution" — entity definitions, relationships, editorial rules |
 | **Editorial decisions and curation** | [EDITORIAL_GUIDELINES.md](EDITORIAL_GUIDELINES.md) | How to handle artists, works, recordings, duplicates, disputed info |
 | **Technical database reference** | [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Complete schema: tables, columns, relationships, indexes, constraints |
@@ -200,7 +200,8 @@ These documents define the project's rules, data model, and architecture. Updati
 | **DATA_GOVERNANCE.md** | Project architect (Constitutional authority) | New versions require consensus; critical for data model changes |
 | **ARCHITECTURAL_DECISIONS.md** | Architecture team | New ADRs require approval; old ADRs become historical records |
 | **AI_INSTRUCTIONS.md** | Project lead + team | Updates for new rules or clarifications |
-| **CLAUDE.md** | Project lead | Updates for entry-point changes |
+| **AGENTS.md** | Project lead | Updates for entry-point, scope or authority changes |
+| **CLAUDE.md** | Project lead | Updates for Claude-specific notes |
 | **BUILD_NOTES.md** | DevOps + team | Updates for build/deployment process changes |
 | **ROLE_DICTIONARY.md** | Project architect | New roles require approval |
 
@@ -239,7 +240,7 @@ When completing a significant implementation, audit, or architectural review:
 3. File an issue — the permanent doc may need updating or the code may be wrong
 
 **Unclear guidance in documentation?**
-1. Read CLAUDE.md for context links
+1. Read AGENTS.md for authority and context links
 2. Check ARCHITECTURAL_DECISIONS.md for the reasoning
 3. File an issue with the specific question
 

@@ -1,10 +1,12 @@
 # Build Configuration Notes - Multilingual Infrastructure
 
-## Current Status
+> **Read this first (2027-01-01).** The sections marked "historical" record the first multilingual build. Do not follow them as instructions: do not add `force-dynamic`, `revalidate = false` or `dynamicParams = false` to a page because of them. Each of those options does something different, and caching changes need their own review. The root `middleware.ts` and `i18n.config.ts` no longer exist; the current files are `src/proxy.ts`, `src/i18n/routing.ts` and `src/i18n/request.ts`.
+
+## Status at the first multilingual build (historical)
 
 The multilingual infrastructure has been successfully implemented. All components, translations, and language selection systems are functional in development. There is a known issue with static pre-rendering during the production build that requires a workaround.
 
-## Build Issue
+## Build Issue (historical)
 
 **Error:** "Couldn't find next-intl config file during pre-rendering"
 
@@ -17,9 +19,9 @@ The multilingual infrastructure has been successfully implemented. All component
 **Root Cause:**
 Next-intl's server-side config discovery mechanism cannot locate the `i18n.config.ts` file in all pre-rendering contexts during the build phase.
 
-##Workaround Solutions
+## Workaround Solutions (historical, do not apply)
 
-### Option 1: Disable Static Pre-rendering for Affected Routes (Recommended for Phase 1)
+### Option 1: Disable Static Pre-rendering for Affected Routes (Phase 1)
 
 Add the following to affected page files:
 
@@ -86,13 +88,13 @@ request returns 404 even though the dashboard page and local endpoint work.
 After changing deployment exclusions, verify that the upload includes this
 route and that the authenticated production request succeeds after redeploying.
 
-To test with workaround applied:
+Historical test of the workaround above, kept for reference only:
 
 1. Add `export const dynamic = 'force-dynamic'` to problematic pages
 2. Run: `npm run build`
 3. Run: `npm run start`
 
-## Next Steps
+## Next Steps (historical)
 
 For Phase 1.5 or Phase 2:
 
@@ -103,15 +105,15 @@ For Phase 1.5 or Phase 2:
 
 ## File Locations
 
-- **Config File:** `i18n.config.ts` (root)
-- **Middleware:** `middleware.ts` (root)
+- **Locale config:** `src/i18n/routing.ts` and `src/i18n/request.ts`
+- **Middleware:** `src/proxy.ts`
 - **Messages:** `messages/en.json`, `messages/es.json` (root)
 - **Components:** 
   - `src/components/providers/LanguageSelectionModal.tsx`
   - `src/components/organisms/Navbar.tsx` (language link in the floating bottom nav — the site's only language switcher after the first-visit modal)
   - The header toggle (`src/components/LanguageSwitcher.tsx`) and the footer's mobile-only language link were removed.
 
-## Configuration Files
+## Configuration Files at the first build (historical)
 
 - `middleware.ts` - Locale routing (no import from i18n.config)
 - `i18n.config.ts` - next-intl server config

@@ -15,17 +15,22 @@ Canonical role identity, localized display labels, source wording, aliases, and 
 | `lead_performer` | Lead performer | Intérprete principal | Performance | Recording | Recording | Principal performance. |
 | `featured_performer` | Featured performer | Intérprete invitado | Performance | Recording | Recording | Explicitly featured performance. |
 | `performer` | Performer | Intérprete | Performance | Recording | Recording | General performance contribution. |
+| `backing_vocalist` | Backing vocalist | Corista | Performance | Recording | Recording | Performs backing vocals. |
 | `instrumentalist` | Instrumentalist | Instrumentista | Performance | Recording | Recording | Instrumental performance without a canonical instrument-specific role. |
 | `pianist` | Pianist | Pianista | Performance | Recording | Recording | Piano performance. |
 | `producer` | Producer | Productor | Production | Recording | Recording, Release | Creative/technical production; evidence determines scope. |
 | `co_producer` | Co-producer | Coproductor | Production | Recording | Recording | Explicit shared production billing. |
 | `executive_producer` | Executive producer | Productor ejecutivo | Production | Release | Release | Executive oversight or financing. |
 | `beat_programmer` | Beat programmer | Programador de ritmos | Production | Recording | Recording | Programs rhythmic/beat elements. |
-| `recording_engineer` | Recording engineer | Ingeniero de grabación | Engineering | Recording | Recording | Engineering responsibility for recording. |
+| `recording_engineer` | Recording engineer | Ingeniero de grabación | Engineering | Recording | Recording, Release | Engineering responsibility for recording; evidence determines scope. |
 | `mixing_engineer` | Mixing engineer | Ingeniero de mezcla | Engineering | Recording | Recording | Engineering responsibility for mixing. |
 | `mastering_engineer` | Mastering engineer | Ingeniero de masterización | Engineering | Recording | Recording | Engineering responsibility for mastering. |
 | `conductor` | Conductor | Director de orquesta | Direction | Recording | Recording | Conducts performers. |
 | `musical_director` | Musical director | Director musical | Direction | Recording | Recording, Release | Musical direction; evidence determines scope. |
+| `graphic_designer` | Graphic designer | Diseñador gráfico | Production | Release | Release | Creates the graphic design of a Release. |
+| `art_director` | Art director | Director de arte | Direction | Release | Release | Directs the visual presentation of a Release. |
+
+The table matches the 21 active roles and their scopes in the database, read on 2027-01-01. A permitted Release scope does not mean a place to store it exists: report unsupported Release-level credits.
 
 Families provide stable grouping for editorial filtering and analytics without determining scope. Allowed scope is enforced relationally through `credit_role_scopes`; unusual but permitted roles can trigger an editorial warning rather than a false prohibition.
 
